@@ -254,7 +254,7 @@ function M.find_files(opts)
 
   Snacks.picker.pick(vim.tbl_deep_extend("force", {
     title = "Remote Find Files",
-    finder = function(ctx)
+    finder = function(_, ctx)
       local proc = require "snacks.picker.source.proc"
       return proc.proc({
         cmd = cmd,
@@ -350,8 +350,8 @@ function M.live_grep(opts)
   Snacks.picker.pick(vim.tbl_deep_extend("force", {
     title = "Remote Live Grep",
     live = true,
-    finder = function(ctx)
-      local search = ctx.filter and ctx.filter.search or ctx.search or ""
+    finder = function(_, ctx)
+      local search = ctx.filter.search
       if not search or search == "" then
         return function() end
       end
