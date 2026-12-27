@@ -3,7 +3,7 @@ local ui = require "remote-sshfs.ui"
 local handler = require "remote-sshfs.handler"
 
 local config = {}
-local hosts = {}
+local hosts = nil
 local ssh_configs = {}
 local ssh_known_hosts = nil
 local sshfs_args = {}
@@ -21,7 +21,7 @@ M.setup = function(opts)
   ssh_configs = config.connections.ssh_configs
   ssh_known_hosts = config.connections.ssh_known_hosts
   sshfs_args = config.connections.sshfs_args
-  hosts = utils.parse_hosts_from_configs(ssh_configs)
+  hosts = nil
 end
 
 M.is_connected = function()
@@ -32,6 +32,8 @@ M.is_connected = function()
 end
 
 M.list_hosts = function()
+  -- One `ssh -G` per host: only on first use, not in setup()
+  hosts = hosts or utils.parse_hosts_from_configs(ssh_configs)
   return hosts
 end
 
