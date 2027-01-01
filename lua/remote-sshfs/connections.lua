@@ -12,6 +12,7 @@ local sshfs_args = {}
 local sshfs_job_id = nil
 local mount_point = nil
 local current_host = nil
+local previous_device = nil
 
 local M = {}
 
@@ -86,6 +87,8 @@ M.init_host = function(host, ask_pass)
 
   if not ask_pass then
     utils.setup_mount_dir(mount_dir, function()
+      local stat = vim.loop.fs_stat(mount_dir)
+      previous_device = stat and stat.dev
       M.mount_host(host, mount_dir, ask_pass)
     end)
   else
@@ -291,7 +294,7 @@ M.mount_host = function(host, mount_dir, ask_pass)
     sshfs_job_id = id
     mount_point = spec_mount_point
     current_host = spec_host
-    utils.wait_for_mount(mount_dir, function()
+    utils.wait_for_mount(mount_dir, previous_device, function()
       return sshfs_job_id == id and not connected
     end, on_connected)
     if ask_pass then
