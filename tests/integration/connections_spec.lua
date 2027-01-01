@@ -45,8 +45,8 @@ describe("connections mount", function()
   local original_path = vim.env.PATH
   local original_notify = vim.notify
   local original_cwd = vim.fn.getcwd()
-  local sleep = vim.fn.exepath "sleep"
-  local root
+  local sleep, ln = vim.fn.exepath "sleep", vim.fn.exepath "ln"
+  local root, connected
 
   local function add_command(name, body)
     local path = root .. "/bin/" .. name
@@ -59,8 +59,13 @@ describe("connections mount", function()
     return vim.fn.filereadable(path) == 1 and vim.fn.readfile(path) or {}
   end
 
+  local function mount_on_other_device()
+    vim.loop.fs_symlink("/dev", root .. "/mnt/box")
+  end
+
   before_each(function()
     root = vim.fn.tempname()
+    connected = 0
     vim.fn.mkdir(root .. "/bin", "p")
     vim.fn.mkdir(root .. "/mnt", "p")
     vim.env.PATH = root .. "/bin"
@@ -72,6 +77,9 @@ describe("connections mount", function()
       mounts = { base_dir = root .. "/mnt/" },
       ui = { confirm = { connect = false } },
     }
+    require("remote-sshfs").callback.on_connect_success:set(function()
+      connected = connected + 1
+    end)
   end)
 
   after_each(function()
@@ -105,5 +113,60 @@ describe("connections mount", function()
     connections.connect { Name = "box" }
     connections.unmount_host()
     assert.are.same({ "umount " .. root .. "/mnt/box" }, calls())
+  end)
+
+  it("changes directory when sshfs mounts without printing anything", function()
+    mount_on_other_device()
+    connections.connect { Name = "box" }
+    vim.wait(3000, function()
+      return connected > 0
+    end)
+    assert.are.equal(1, connected)
+    assert.are.equal("/dev", vim.fn.getcwd())
+  end)
+
+  it("reports a connection once when sshfs also prints Authenticated", function()
+    add_command("sshfs", "echo Authenticated to box; exec " .. sleep .. " 30")
+    mount_on_other_device()
+    connections.connect { Name = "box" }
+    vim.wait(1000, function()
+      return connected > 1
+    end)
+    assert.are.equal(1, connected)
+  end)
+
+  it("does not report a connection before the mount is ready", function()
+    connections.connect { Name = "box" }
+    vim.wait(1000, function()
+      return connected > 0
+    end)
+    assert.are.equal(0, connected)
+    assert.are.equal(original_cwd, vim.fn.getcwd())
+  end)
+
+  it("does not mistake the previous mount for a new connection", function()
+    local unmount = ("%s 0.5; %s -sfn %s/bin %s/mnt/box"):format(sleep, ln, root, root)
+    add_command("sshfs", ("trap '%s; exit' TERM; echo > %s/ready; %s 30 & wait"):format(unmount, root, sleep))
+    mount_on_other_device()
+    connections.connect { Name = "box" }
+    vim.wait(3000, function()
+      return connected > 0 and vim.fn.filereadable(root .. "/ready") == 1
+    end)
+    assert.are.equal(1, connected)
+    connections.connect { Name = "box" }
+    vim.wait(1500, function()
+      return connected > 1
+    end)
+    assert.are.equal(1, connected)
+  end)
+
+  it("reports a connection when sshfs moves to the background", function()
+    require("remote-sshfs").config.mounts.unmount_on_exit = false
+    add_command("sshfs", "exit 0")
+    connections.connect { Name = "box" }
+    vim.wait(1000, function()
+      return connected > 0
+    end)
+    assert.are.equal(1, connected)
   end)
 end)
