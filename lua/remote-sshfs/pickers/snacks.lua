@@ -1,5 +1,3 @@
-local log = require "remote-sshfs.log"
-
 local M = {}
 
 -- Build virtualized host file from parsed hosts
