@@ -45,15 +45,14 @@ M.cleanup_mount_dir = function(mount_dir, callback)
   end
 end
 
-M.wait_for_mount = function(mount_dir, is_pending, callback)
-  local parent = vim.loop.fs_stat(vim.fn.fnamemodify(mount_dir, ":h"))
+M.wait_for_mount = function(mount_dir, previous_device, is_pending, callback)
   local function check()
     vim.loop.fs_stat(mount_dir, function(_, stat)
       vim.schedule(function()
         if not is_pending() then
           return
         end
-        if parent and stat and stat.dev ~= parent.dev then
+        if stat and stat.dev ~= previous_device then
           callback()
         else
           vim.defer_fn(check, 200)

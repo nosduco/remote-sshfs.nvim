@@ -59,8 +59,13 @@ describe("connections mount", function()
     return vim.fn.filereadable(path) == 1 and vim.fn.readfile(path) or {}
   end
 
-  local function mount_on_other_device()
-    vim.loop.fs_symlink("/dev", root .. "/mnt/box")
+  local function link_mount_dir(target)
+    vim.fn.system { ln, "-sfn", target, root .. "/mnt/box" }
+  end
+
+  local function mounting(before, after)
+    link_mount_dir(root .. "/bin")
+    add_command("sshfs", ("%s%s -sfn /dev %s/mnt/box; %s"):format(before, ln, root, after))
   end
 
   before_each(function()
@@ -116,7 +121,7 @@ describe("connections mount", function()
   end)
 
   it("changes directory when sshfs mounts without printing anything", function()
-    mount_on_other_device()
+    mounting("", "exec " .. sleep .. " 30")
     connections.connect { Name = "box" }
     vim.wait(3000, function()
       return connected > 0
@@ -126,8 +131,7 @@ describe("connections mount", function()
   end)
 
   it("reports a connection once when sshfs also prints Authenticated", function()
-    add_command("sshfs", "echo Authenticated to box; exec " .. sleep .. " 30")
-    mount_on_other_device()
+    mounting("echo Authenticated to box; ", "exec " .. sleep .. " 30")
     connections.connect { Name = "box" }
     vim.wait(1000, function()
       return connected > 1
@@ -144,15 +148,24 @@ describe("connections mount", function()
     assert.are.equal(original_cwd, vim.fn.getcwd())
   end)
 
+  it("does not mistake the mount of another session for a new connection", function()
+    link_mount_dir "/dev"
+    connections.connect { Name = "box" }
+    vim.wait(1000, function()
+      return connected > 0
+    end)
+    assert.are.equal(0, connected)
+  end)
+
   it("does not mistake the previous mount for a new connection", function()
     local unmount = ("%s 0.5; %s -sfn %s/bin %s/mnt/box"):format(sleep, ln, root, root)
-    add_command("sshfs", ("trap '%s; exit' TERM; echo > %s/ready; %s 30 & wait"):format(unmount, root, sleep))
-    mount_on_other_device()
+    mounting(("trap '%s; exit' TERM; "):format(unmount), ("echo > %s/ready; %s 30 & wait"):format(root, sleep))
     connections.connect { Name = "box" }
     vim.wait(3000, function()
       return connected > 0 and vim.fn.filereadable(root .. "/ready") == 1
     end)
     assert.are.equal(1, connected)
+    add_command("sshfs", "exec " .. sleep .. " 30")
     connections.connect { Name = "box" }
     vim.wait(1500, function()
       return connected > 1
