@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.2](https://github.com/nosduco/remote-sshfs.nvim/compare/v0.8.1...v0.8.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* ignore mounts from other sessions when detecting the connection ([#79](https://github.com/nosduco/remote-sshfs.nvim/issues/79)) ([ce3a071](https://github.com/nosduco/remote-sshfs.nvim/commit/ce3a0714b999cc15f8b46cae248766b56626b583))
+* keep track of the connection when sshfs runs in the background ([#81](https://github.com/nosduco/remote-sshfs.nvim/issues/81)) ([01751cd](https://github.com/nosduco/remote-sshfs.nvim/commit/01751cdd7d3a903a7ca0d6bddbbc8bc42d8135f0))
+* read the host key through ssh when the host is behind a proxy ([#83](https://github.com/nosduco/remote-sshfs.nvim/issues/83)) ([087fe36](https://github.com/nosduco/remote-sshfs.nvim/commit/087fe36302a582a76f3c027166560641d9871492))
+* return to the previous directory when disconnecting ([#80](https://github.com/nosduco/remote-sshfs.nvim/issues/80)) ([a5828e5](https://github.com/nosduco/remote-sshfs.nvim/commit/a5828e5b71374684c7a91ded956852e8aa23bd9c))
+* store the host key that was confirmed ([#82](https://github.com/nosduco/remote-sshfs.nvim/issues/82)) ([714822b](https://github.com/nosduco/remote-sshfs.nvim/commit/714822b50c4b7515007fa0cde711fe84ba682f1e))
+
 ## [0.8.1](https://github.com/nosduco/remote-sshfs.nvim/compare/v0.8.0...v0.8.1) (2027-01-01)
 
 
