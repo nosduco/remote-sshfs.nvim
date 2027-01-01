@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.8.0](https://github.com/nosduco/remote-sshfs.nvim/compare/v0.7.2...v0.8.0) (2027-01-01)
+
+
+### Features
+
+* add ability to set Path option in .sshconfig ([#58](https://github.com/nosduco/remote-sshfs.nvim/issues/58)) ([0950e86](https://github.com/nosduco/remote-sshfs.nvim/commit/0950e866212f317b3eb4726b65a4a79c36868bbc))
+* add fzf-lua picker support ([7a12a16](https://github.com/nosduco/remote-sshfs.nvim/commit/7a12a1677bbe96ca98f0c713448ac1f518ba09b7))
+* add snacks.nvim picker support ([22ed766](https://github.com/nosduco/remote-sshfs.nvim/commit/22ed7669d55ee9ca61f0c0fda343cb95f9d07da0))
+
+
+### Bug Fixes
+
+* name by default instead of hostname in config parsing [#59](https://github.com/nosduco/remote-sshfs.nvim/issues/59) ([62e3921](https://github.com/nosduco/remote-sshfs.nvim/commit/62e39217263ba03d95628614cb607aa4d3c21b91))
+* resolve luacheck and stylua CI failures ([#75](https://github.com/nosduco/remote-sshfs.nvim/issues/75)) ([f21162c](https://github.com/nosduco/remote-sshfs.nvim/commit/f21162cbd2e41ce9287906eb704393968c1e4b56))
+* skip ssh-keyscan banner lines and trim ssh config values ([#71](https://github.com/nosduco/remote-sshfs.nvim/issues/71)) ([2f4b2b0](https://github.com/nosduco/remote-sshfs.nvim/commit/2f4b2b0296f198307c22286e8b0250e6398af8fb))
+* **snacks:** set preview buffer modifiable before writing ([#72](https://github.com/nosduco/remote-sshfs.nvim/issues/72)) ([8443aad](https://github.com/nosduco/remote-sshfs.nvim/commit/8443aad5686d1fb0efad6b0699b418b1c21f28a7))
+
+
+### Performance
+
+* read the ssh hosts on first use, fix the snacks pickers ([#74](https://github.com/nosduco/remote-sshfs.nvim/issues/74)) ([8f5e6d8](https://github.com/nosduco/remote-sshfs.nvim/commit/8f5e6d888b84b8aabb2df0341aed7363780cabc8))
+
 ## [0.7.2](https://github.com/nosduco/remote-sshfs.nvim/compare/v0.7.1...v0.7.2) (2025-08-20)
 
 
