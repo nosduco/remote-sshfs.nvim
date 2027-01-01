@@ -96,7 +96,7 @@ M.setup_commands = function()
       local host = require("remote-sshfs.utils").parse_host_from_command(opts.args)
       require("remote-sshfs.connections").connect(host)
     else
-      picker_action("connect")
+      picker_action "connect"
     end
   end, {
     nargs = "?",
@@ -106,7 +106,7 @@ M.setup_commands = function()
     end,
   })
   vim.api.nvim_create_user_command("RemoteSSHFSEdit", function()
-    picker_action("edit")
+    picker_action "edit"
   end, {})
   vim.api.nvim_create_user_command("RemoteSSHFSReload", function()
     require("remote-sshfs.connections").reload()

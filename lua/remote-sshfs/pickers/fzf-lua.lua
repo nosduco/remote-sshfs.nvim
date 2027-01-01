@@ -92,22 +92,25 @@ function M.connect(opts)
     self.win:update_preview_scrollbar()
   end
 
-  fzf_lua.fzf_exec(host_names, vim.tbl_deep_extend("force", {
-    prompt = "Remote Host> ",
-    previewer = HostPreviewer,
-    actions = {
-      ["default"] = function(selected)
-        if not selected or #selected == 0 then
-          return
-        end
-        local name = selected[1]:match "^%s*(.-)%s*$"
-        local host = hosts[name]
-        if host then
-          connections.connect(host)
-        end
-      end,
-    },
-  }, opts or {}))
+  fzf_lua.fzf_exec(
+    host_names,
+    vim.tbl_deep_extend("force", {
+      prompt = "Remote Host> ",
+      previewer = HostPreviewer,
+      actions = {
+        ["default"] = function(selected)
+          if not selected or #selected == 0 then
+            return
+          end
+          local name = selected[1]:match "^%s*(.-)%s*$"
+          local host = hosts[name]
+          if host then
+            connections.connect(host)
+          end
+        end,
+      },
+    }, opts or {})
+  )
 end
 
 --- Picker: edit SSH config file
@@ -116,18 +119,21 @@ function M.edit(opts)
   local connections = require "remote-sshfs.connections"
   local ssh_configs = connections.list_ssh_configs()
 
-  fzf_lua.fzf_exec(ssh_configs, vim.tbl_deep_extend("force", {
-    prompt = "SSH Config> ",
-    preview = "bat --style=default --color=always -- {}",
-    actions = {
-      ["default"] = function(selected)
-        if not selected or #selected == 0 then
-          return
-        end
-        vim.cmd("edit " .. vim.fn.fnameescape(selected[1]))
-      end,
-    },
-  }, opts or {}))
+  fzf_lua.fzf_exec(
+    ssh_configs,
+    vim.tbl_deep_extend("force", {
+      prompt = "SSH Config> ",
+      preview = "bat --style=default --color=always -- {}",
+      actions = {
+        ["default"] = function(selected)
+          if not selected or #selected == 0 then
+            return
+          end
+          vim.cmd("edit " .. vim.fn.fnameescape(selected[1]))
+        end,
+      },
+    }, opts or {})
+  )
 end
 
 --- Picker: remote find_files
@@ -179,28 +185,31 @@ function M.find_files(opts)
 
   local cmd_str = table.concat(find_command, " ")
 
-  fzf_lua.fzf_exec(cmd_str, vim.tbl_deep_extend("force", {
-    prompt = "Remote Files> ",
-    previewer = "builtin",
-    fn_transform = function(x)
-      if x:sub(1, 2) == "./" then
-        x = x:sub(3)
-      end
-      return x
-    end,
-    actions = {
-      ["default"] = function(selected)
-        if not selected or #selected == 0 then
-          return
+  fzf_lua.fzf_exec(
+    cmd_str,
+    vim.tbl_deep_extend("force", {
+      prompt = "Remote Files> ",
+      previewer = "builtin",
+      fn_transform = function(x)
+        if x:sub(1, 2) == "./" then
+          x = x:sub(3)
         end
-        local filename = selected[1]
-        if filename:sub(1, 2) == "./" then
-          filename = filename:sub(3)
-        end
-        vim.cmd("edit " .. vim.fn.fnameescape(mount_point .. filename))
+        return x
       end,
-    },
-  }, opts or {}))
+      actions = {
+        ["default"] = function(selected)
+          if not selected or #selected == 0 then
+            return
+          end
+          local filename = selected[1]
+          if filename:sub(1, 2) == "./" then
+            filename = filename:sub(3)
+          end
+          vim.cmd("edit " .. vim.fn.fnameescape(mount_point .. filename))
+        end,
+      },
+    }, opts or {})
+  )
 end
 
 --- Picker: remote live_grep
@@ -250,40 +259,43 @@ function M.live_grep(opts)
     suffix = " " .. table.concat(search_dirs, " ")
   end
 
-  fzf_lua.fzf_live(function(query)
-    if not query or query == "" then
-      return "true"
-    end
-    return base_cmd .. " -- " .. vim.fn.shellescape(query) .. suffix
-  end, vim.tbl_deep_extend("force", {
-    prompt = "Remote Grep> ",
-    previewer = "builtin",
-    exec_empty_query = false,
-    fn_transform = function(x)
-      if x:sub(1, 2) == "./" then
-        x = x:sub(3)
+  fzf_lua.fzf_live(
+    function(query)
+      if not query or query == "" then
+        return "true"
       end
-      return x
+      return base_cmd .. " -- " .. vim.fn.shellescape(query) .. suffix
     end,
-    actions = {
-      ["default"] = function(selected)
-        if not selected or #selected == 0 then
-          return
+    vim.tbl_deep_extend("force", {
+      prompt = "Remote Grep> ",
+      previewer = "builtin",
+      exec_empty_query = false,
+      fn_transform = function(x)
+        if x:sub(1, 2) == "./" then
+          x = x:sub(3)
         end
-        local line = fzf_lua.utils.strip_ansi_coloring(selected[1])
-        local filename, lnum, col = line:match "^(.+):(%d+):(%d+):"
-        if not filename then
-          return
-        end
-        if filename:sub(1, 2) == "./" then
-          filename = filename:sub(3)
-        end
-        vim.cmd("edit " .. vim.fn.fnameescape(mount_point .. filename))
-        pcall(vim.api.nvim_win_set_cursor, 0, { tonumber(lnum), tonumber(col) - 1 })
-        vim.cmd "normal! zz"
+        return x
       end,
-    },
-  }, opts or {}))
+      actions = {
+        ["default"] = function(selected)
+          if not selected or #selected == 0 then
+            return
+          end
+          local line = fzf_lua.utils.strip_ansi_coloring(selected[1])
+          local filename, lnum, col = line:match "^(.+):(%d+):(%d+):"
+          if not filename then
+            return
+          end
+          if filename:sub(1, 2) == "./" then
+            filename = filename:sub(3)
+          end
+          vim.cmd("edit " .. vim.fn.fnameescape(mount_point .. filename))
+          pcall(vim.api.nvim_win_set_cursor, 0, { tonumber(lnum), tonumber(col) - 1 })
+          vim.cmd "normal! zz"
+        end,
+      },
+    }, opts or {})
+  )
 end
 
 return M

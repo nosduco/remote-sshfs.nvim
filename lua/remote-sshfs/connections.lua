@@ -302,9 +302,15 @@ M.unmount_host = function()
     mount_point = nil
     current_host = nil
     -- Clear cached remote-find commands for all picker backends
-    pcall(function() require("telescope._extensions.remote-sshfs").clear_cache() end)
-    pcall(function() require("remote-sshfs.pickers.snacks").clear_cache() end)
-    pcall(function() require("remote-sshfs.pickers.fzf-lua").clear_cache() end)
+    pcall(function()
+      require("telescope._extensions.remote-sshfs").clear_cache()
+    end)
+    pcall(function()
+      require("remote-sshfs.pickers.snacks").clear_cache()
+    end)
+    pcall(function()
+      require("remote-sshfs.pickers.fzf-lua").clear_cache()
+    end)
   end
 end
 
