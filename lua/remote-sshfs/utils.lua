@@ -171,7 +171,7 @@ end
 
 M.change_directory = function(path)
   -- Change the working directory of the Vim instance
-  vim.fn.execute("cd " .. path)
+  vim.fn.execute("cd " .. vim.fn.fnameescape(path))
   vim.notify("Directory changed to " .. path)
 end
 

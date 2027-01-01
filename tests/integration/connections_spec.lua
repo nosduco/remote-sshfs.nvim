@@ -173,6 +173,66 @@ describe("connections mount", function()
     assert.are.equal(1, connected)
   end)
 
+  describe("directory", function()
+    local start
+
+    before_each(function()
+      start = root .. "/start #1 %"
+      vim.fn.mkdir(start)
+      vim.cmd.cd(vim.fn.fnameescape(start))
+      start = vim.fn.getcwd()
+      local run = ("while [ ! -f %s/stop ]; do %s 0.1; done"):format(root, sleep)
+      add_command("sshfs", "echo Authenticated to box; " .. run)
+      connections.connect { Name = "box" }
+      vim.wait(3000, function()
+        return connected > 0
+      end)
+      assert.is_truthy(vim.endswith(vim.fn.getcwd(), "/mnt/box"))
+    end)
+
+    it("returns to the previous one after a disconnect", function()
+      connections.unmount_host()
+      assert.are.equal(start, vim.fn.getcwd())
+    end)
+
+    it("returns to the previous one from inside the mount", function()
+      vim.fn.mkdir(root .. "/mnt/box/sub")
+      vim.cmd.cd(root .. "/mnt/box/sub")
+      connections.unmount_host()
+      assert.are.equal(start, vim.fn.getcwd())
+    end)
+
+    it("returns to the previous one when sshfs dies", function()
+      vim.fn.writefile({}, root .. "/stop")
+      vim.wait(3000, function()
+        return not connections.is_connected()
+      end)
+      assert.are.equal(start, vim.fn.getcwd())
+    end)
+
+    it("returns to the first one after connecting twice", function()
+      connections.connect { Name = "box" }
+      vim.wait(3000, function()
+        return connected > 1
+      end)
+      connections.unmount_host()
+      assert.are.equal(start, vim.fn.getcwd())
+    end)
+
+    it("falls back to home when the previous one is gone", function()
+      vim.fn.delete(start, "d")
+      connections.unmount_host()
+      assert.are.equal(vim.loop.fs_realpath(vim.loop.os_homedir()), vim.fn.getcwd())
+    end)
+
+    it("stays the same when it is outside the mount", function()
+      vim.cmd.cd(root .. "/bin")
+      local outside = vim.fn.getcwd()
+      connections.unmount_host()
+      assert.are.equal(outside, vim.fn.getcwd())
+    end)
+  end)
+
   it("reports a connection when sshfs moves to the background", function()
     require("remote-sshfs").config.mounts.unmount_on_exit = false
     add_command("sshfs", "exit 0")
@@ -181,5 +241,6 @@ describe("connections mount", function()
       return connected > 0
     end)
     assert.are.equal(1, connected)
+    assert.is_truthy(vim.endswith(vim.fn.getcwd(), "/mnt/box"))
   end)
 end)
