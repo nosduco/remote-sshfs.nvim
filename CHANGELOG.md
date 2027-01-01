@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.1](https://github.com/nosduco/remote-sshfs.nvim/compare/v0.8.0...v0.8.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* detect the connection when ssh reuses a control master ([#77](https://github.com/nosduco/remote-sshfs.nvim/issues/77)) ([7e3883a](https://github.com/nosduco/remote-sshfs.nvim/commit/7e3883a5148291260c503f5a28b83bb446b04091))
+* disconnect without fusermount by trying fusermount3 and umount ([#76](https://github.com/nosduco/remote-sshfs.nvim/issues/76)) ([499a1ab](https://github.com/nosduco/remote-sshfs.nvim/commit/499a1ab3b444121151c505991c366c1609ff0f76))
+
 ## [0.8.0](https://github.com/nosduco/remote-sshfs.nvim/compare/v0.7.2...v0.8.0) (2027-01-01)
 
 
