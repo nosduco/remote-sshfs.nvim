@@ -293,4 +293,47 @@ describe("connections mount", function()
       assert.are.same({}, calls())
     end)
   end)
+
+  describe("host key", function()
+    local original_input = vim.ui.input
+    local answer
+
+    before_each(function()
+      answer = "y"
+      vim.ui.input = function(_, callback)
+        callback(answer)
+      end
+      add_command("ssh-keygen", '[ "$1" = -lf ] && echo "256 SHA256:fingerprint"')
+    end)
+
+    after_each(function()
+      vim.ui.input = original_input
+    end)
+
+    local function connect()
+      connections.connect { Name = "box" }
+      vim.wait(1000, connections.is_connected)
+    end
+
+    local function known_hosts()
+      local path = root .. "/known_hosts"
+      return vim.fn.filereadable(path) == 1 and vim.fn.readfile(path) or {}
+    end
+
+    it("is not stored when it is declined", function()
+      answer = "n"
+      add_command("ssh-keyscan", "echo box ssh-ed25519 KEY")
+      connect()
+      assert.are.same({}, known_hosts())
+      assert.is_false(connections.is_connected())
+    end)
+
+    it("is stored exactly as it was confirmed", function()
+      local scanned = root .. "/scanned"
+      local scan = "key=KEY; [ -f %s ] && key=OTHER; echo > %s; echo box ssh-ed25519 $key"
+      add_command("ssh-keyscan", scan:format(scanned, scanned))
+      connect()
+      assert.are.same({ "box ssh-ed25519 KEY" }, known_hosts())
+    end)
+  end)
 end)

@@ -273,29 +273,17 @@ M.mount_host = function(host, mount_dir, ask_pass)
       ui.prompt_yes_no(prompt, function(item_short)
         ui.clear_prompt()
         if item_short == "y" then
-          local scan_cmd_final = { "ssh-keyscan" }
-          if host["Port"] then
-            table.insert(scan_cmd_final, "-p")
-            table.insert(scan_cmd_final, host["Port"])
-          end
-          table.insert(scan_cmd_final, hostname)
-
-          local result = vim.fn.system(scan_cmd_final)
-          if vim.v.shell_error == 0 and result ~= "" then
-            local file_handle = io.open(ssh_known_hosts, "a")
-            if file_handle then
-              file_handle:write(result)
-              if not result:match "\n$" then
-                file_handle:write "\n"
-              end
-              file_handle:close()
-              vim.notify("Host key added for " .. hostname, vim.log.levels.INFO)
-              callback()
-            else
-              vim.notify("Failed to write to " .. ssh_known_hosts, vim.log.levels.ERROR)
+          local file_handle = io.open(ssh_known_hosts, "a")
+          if file_handle then
+            file_handle:write(scan_result)
+            if not scan_result:match "\n$" then
+              file_handle:write "\n"
             end
+            file_handle:close()
+            vim.notify("Host key added for " .. hostname, vim.log.levels.INFO)
+            callback()
           else
-            vim.notify("Failed to retrieve host key for " .. hostname, vim.log.levels.ERROR)
+            vim.notify("Failed to write to " .. ssh_known_hosts, vim.log.levels.ERROR)
           end
         else
           vim.notify("Aborted adding host key for " .. hostname, vim.log.levels.WARN)
