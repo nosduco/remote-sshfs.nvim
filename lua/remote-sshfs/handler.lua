@@ -4,7 +4,7 @@ local log = require "remote-sshfs.log"
 
 local M = {}
 
-M.sshfs_wrapper = function(data, host, mount_dir, callback)
+M.sshfs_wrapper = function(data, callback)
   local output = table.concat(data, "\n")
   log.line("sshfs", output)
   if output == "" or string.match(output, "read:") then
@@ -13,7 +13,7 @@ M.sshfs_wrapper = function(data, host, mount_dir, callback)
   if string.match(output, "ssh_askpass") then
     M.askpass_handler(callback)
   elseif string.match(output, "Authenticated") then
-    M.authenticated_handler(host, mount_dir)
+    callback "authenticated"
   else
     vim.notify("Connection failed: " .. string.gsub(tostring(output), "\r\n", ""))
   end

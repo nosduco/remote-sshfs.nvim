@@ -75,6 +75,9 @@ M.init_host = function(host, ask_pass)
   if sshfs_job_id then
     -- Kill the SSHFS process
     vim.fn.jobstop(sshfs_job_id)
+    if not ask_pass then
+      vim.fn.jobwait({ sshfs_job_id }, 2000)
+    end
   end
 
   -- Create/confirm mount directory
@@ -247,26 +250,32 @@ M.mount_host = function(host, mount_dir, ask_pass)
     local skip_clean = false
     local spec_mount_point = mount_dir .. "/"
     local spec_host = host
+    local connected = false
+    local function on_connected()
+      if not connected then
+        connected = true
+        handler.authenticated_handler(host, mount_dir)
+      end
+    end
+    local function on_output(_, data)
+      handler.sshfs_wrapper(data, function(event)
+        if event == "ask_pass" then
+          skip_clean = true
+          M.init_host(host, true)
+        elseif event == "authenticated" then
+          on_connected()
+        end
+      end)
+    end
     local id = vim.fn.jobstart(cmd, {
-      on_stdout = function(_, data)
-        handler.sshfs_wrapper(data, host, mount_dir, function(event)
-          if event == "ask_pass" then
-            skip_clean = true
-            M.init_host(host, true)
-          end
-        end)
-      end,
-      on_stderr = function(_, data)
-        handler.sshfs_wrapper(data, host, mount_dir, function(event)
-          if event == "ask_pass" then
-            skip_clean = true
-            M.init_host(host, true)
-          end
-        end)
-      end,
-      on_exit = function(jid, _, data)
+      on_stdout = on_output,
+      on_stderr = on_output,
+      on_exit = function(jid, code, data)
         if jid ~= sshfs_job_id then
           return
+        end
+        if code == 0 and not config.mounts.unmount_on_exit then
+          on_connected()
         end
         handler.on_exit_handler(data, mount_dir, skip_clean, function()
           sshfs_job_id = nil
@@ -282,6 +291,9 @@ M.mount_host = function(host, mount_dir, ask_pass)
     sshfs_job_id = id
     mount_point = spec_mount_point
     current_host = spec_host
+    utils.wait_for_mount(mount_dir, function()
+      return sshfs_job_id == id and not connected
+    end, on_connected)
     if ask_pass then
       local password = vim.fn.inputsecret "Enter password for host: "
       vim.fn.chansend(id, password .. "\n")

@@ -45,6 +45,25 @@ M.cleanup_mount_dir = function(mount_dir, callback)
   end
 end
 
+M.wait_for_mount = function(mount_dir, is_pending, callback)
+  local parent = vim.loop.fs_stat(vim.fn.fnamemodify(mount_dir, ":h"))
+  local function check()
+    vim.loop.fs_stat(mount_dir, function(_, stat)
+      vim.schedule(function()
+        if not is_pending() then
+          return
+        end
+        if parent and stat and stat.dev ~= parent.dev then
+          callback()
+        else
+          vim.defer_fn(check, 200)
+        end
+      end)
+    end)
+  end
+  check()
+end
+
 M.parse_hosts_from_configs = function(ssh_configs)
   local hosts = {}
   local current_hosts = {}
