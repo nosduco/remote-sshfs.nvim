@@ -304,6 +304,7 @@ describe("connections mount", function()
         callback(answer)
       end
       add_command("ssh-keygen", '[ "$1" = -lf ] && echo "256 SHA256:fingerprint"')
+      add_command("ssh", "exit 0")
     end)
 
     after_each(function()
@@ -320,9 +321,31 @@ describe("connections mount", function()
       return vim.fn.filereadable(path) == 1 and vim.fn.readfile(path) or {}
     end
 
+    local function add_proxied_ssh(setting)
+      local settings = ('case "$*" in *-G*) echo user me; echo "%s"; exit;; esac'):format(setting)
+      local store = 'case "$arg" in UserKnownHostsFile=*) echo "box ssh-ed25519 KEY" > "${arg#*=}";; esac'
+      add_command("ssh", ("%s; for arg; do %s; done; exit 255"):format(settings, store))
+    end
+
+    it("is read through ssh when the host is behind a ProxyJump", function()
+      add_command("ssh-keyscan", "exit 1")
+      add_proxied_ssh "proxyjump gateway"
+      connect()
+      assert.are.same({ "box ssh-ed25519 KEY" }, known_hosts())
+      assert.is_true(connections.is_connected())
+    end)
+
+    it("is read through ssh when the host is behind a ProxyCommand", function()
+      add_command("ssh-keyscan", "exit 1")
+      add_proxied_ssh "proxycommand nc box 22"
+      connect()
+      assert.are.same({ "box ssh-ed25519 KEY" }, known_hosts())
+      assert.is_true(connections.is_connected())
+    end)
+
     it("is not stored when it is declined", function()
       answer = "n"
-      add_command("ssh-keyscan", "echo box ssh-ed25519 KEY")
+      add_proxied_ssh "proxyjump gateway"
       connect()
       assert.are.same({}, known_hosts())
       assert.is_false(connections.is_connected())

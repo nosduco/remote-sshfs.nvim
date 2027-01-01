@@ -152,6 +152,65 @@ M.init_host = function(host, ask_pass)
   end
 end
 
+local function ssh_command(host, options)
+  local command = { "ssh" }
+  if host["Config"] then
+    vim.list_extend(command, { "-F", vim.fn.expand(host["Config"]) })
+  end
+  if host["Port"] then
+    vim.list_extend(command, { "-p", host["Port"] })
+  end
+  vim.list_extend(command, options)
+  table.insert(command, host["Name"])
+  return command
+end
+
+local function is_proxied(host)
+  local settings = "\n" .. vim.fn.system(ssh_command(host, { "-G" }))
+  return settings:find "\nproxyjump " ~= nil or settings:find "\nproxycommand " ~= nil
+end
+
+local function scan_through_proxy(host)
+  local known_hosts = vim.fn.tempname()
+  local command = ssh_command(host, {
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ConnectTimeout=5",
+    "-o",
+    "ControlPath=none",
+    "-o",
+    "GlobalKnownHostsFile=/dev/null",
+    "-o",
+    "PreferredAuthentications=none",
+    "-o",
+    "StrictHostKeyChecking=accept-new",
+    "-o",
+    "UserKnownHostsFile=" .. known_hosts,
+  })
+  table.insert(command, "exit")
+  vim.fn.system(command)
+  if vim.fn.filereadable(known_hosts) == 0 then
+    return ""
+  end
+  local keys = table.concat(vim.fn.readfile(known_hosts), "\n")
+  vim.fn.delete(known_hosts)
+  return keys
+end
+
+local function scan_host_keys(host, hostname)
+  if is_proxied(host) then
+    return scan_through_proxy(host)
+  end
+  local command = { "ssh-keyscan" }
+  if host["Port"] then
+    vim.list_extend(command, { "-p", host["Port"] })
+  end
+  table.insert(command, hostname)
+  local keys = vim.fn.system(command)
+  return vim.v.shell_error == 0 and keys or ""
+end
+
 M.mount_host = function(host, mount_dir, ask_pass)
   -- Ensure sshfs is available
   if vim.fn.executable "sshfs" == 0 then
@@ -216,15 +275,8 @@ M.mount_host = function(host, mount_dir, ask_pass)
     end
 
     -- Get all available key types from the host
-    local scan_cmd = { "ssh-keyscan" }
-    if host["Port"] then
-      table.insert(scan_cmd, "-p")
-      table.insert(scan_cmd, host["Port"])
-    end
-    table.insert(scan_cmd, hostname)
-
-    local scan_result = vim.fn.system(scan_cmd)
-    if vim.v.shell_error ~= 0 or scan_result == "" then
+    local scan_result = scan_host_keys(host, hostname)
+    if scan_result == "" then
       vim.notify("Could not retrieve host keys for " .. hostname, vim.log.levels.ERROR)
       return
     end
