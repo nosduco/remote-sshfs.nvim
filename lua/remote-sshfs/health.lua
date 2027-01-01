@@ -12,12 +12,13 @@ function M.check()
   end
 
   -- Check for unmount capability
-  local has_fusermount = vim.fn.executable "fusermount" == 1
-  local has_umount = vim.fn.executable "umount" == 1
-  if has_fusermount or has_umount then
-    health.ok("Unmount tool found: " .. (has_fusermount and "fusermount" or "umount"))
+  local unmount_tool = vim.tbl_filter(function(tool)
+    return vim.fn.executable(tool) == 1
+  end, { "fusermount", "fusermount3", "umount" })[1]
+  if unmount_tool then
+    health.ok("Unmount tool found: " .. unmount_tool)
   else
-    health.warn "Neither fusermount nor umount found. Unmounting may fail."
+    health.warn "None of fusermount, fusermount3 or umount found. Unmounting may fail."
   end
 end
 
