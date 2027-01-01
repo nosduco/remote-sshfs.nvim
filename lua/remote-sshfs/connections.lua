@@ -292,6 +292,18 @@ M.mount_host = function(host, mount_dir, ask_pass)
   end)
 end
 
+local function unmount(target)
+  local commands = { { "fusermount", "-u", target }, { "fusermount3", "-u", target }, { "umount", target } }
+  for _, command in ipairs(commands) do
+    if vim.fn.executable(command[1]) == 1 then
+      vim.fn.system(command)
+      if vim.v.shell_error == 0 then
+        return
+      end
+    end
+  end
+end
+
 M.unmount_host = function()
   -- Stop the SSHFS job if running
   if sshfs_job_id then
@@ -300,12 +312,7 @@ M.unmount_host = function()
   -- Ensure the mount is unmounted on disk
   if mount_point then
     local target = mount_point:gsub("/$", "")
-    -- Try Linux fusermount
-    vim.fn.system { "fusermount", "-u", target }
-    if vim.v.shell_error ~= 0 then
-      -- Fallback to generic umount
-      vim.fn.system { "umount", target }
-    end
+    unmount(target)
     sshfs_job_id = nil
     mount_point = nil
     current_host = nil
