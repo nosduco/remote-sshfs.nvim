@@ -233,14 +233,64 @@ describe("connections mount", function()
     end)
   end)
 
-  it("reports a connection when sshfs moves to the background", function()
-    require("remote-sshfs").config.mounts.unmount_on_exit = false
-    add_command("sshfs", "exit 0")
-    connections.connect { Name = "box" }
-    vim.wait(1000, function()
-      return connected > 0
+  describe("background", function()
+    before_each(function()
+      require("remote-sshfs").config.mounts.unmount_on_exit = false
+      add_command("sshfs", "exit 0")
+      add_command("fusermount3", 'echo "fusermount3 $*" >> ' .. root .. "/calls")
+      connections.connect { Name = "box" }
+      vim.wait(1000, function()
+        return connected > 0
+      end)
+      vim.wait(100)
     end)
-    assert.are.equal(1, connected)
-    assert.is_truthy(vim.endswith(vim.fn.getcwd(), "/mnt/box"))
+
+    it("stays connected after sshfs detaches", function()
+      assert.are.equal(1, connected)
+      assert.is_true(connections.is_connected())
+      assert.is_truthy(vim.endswith(vim.fn.getcwd(), "/mnt/box"))
+    end)
+
+    it("unmounts on disconnect", function()
+      connections.unmount_host()
+      assert.are.same({ "fusermount3 -u " .. root .. "/mnt/box" }, calls())
+      assert.is_false(connections.is_connected())
+      assert.are.equal(original_cwd, vim.fn.getcwd())
+    end)
+
+    it("stays connected when the unmount fails", function()
+      local message
+      vim.notify = function(text, level)
+        message = level == vim.log.levels.ERROR and text or message
+      end
+      connections.unmount_host()
+      vim.fn.delete(root .. "/mnt/box", "d")
+      mounting("", "exit 0")
+      connections.connect { Name = "box" }
+      vim.wait(1000, function()
+        return connected > 1
+      end)
+      vim.wait(100)
+      add_command("fusermount3", "echo target is busy; exit 1")
+      connections.unmount_host()
+      assert.is_true(connections.is_connected())
+      assert.is_truthy(message:find("target is busy", 1, true))
+    end)
+
+    it("disconnects when the mount is already gone", function()
+      add_command("fusermount3", "exit 1")
+      connections.unmount_host()
+      assert.is_false(connections.is_connected())
+    end)
+
+    it("unmounts before connecting to the same host again", function()
+      connections.connect { Name = "box" }
+      assert.are.same({ "fusermount3 -u " .. root .. "/mnt/box" }, calls())
+    end)
+
+    it("keeps the mount when connecting to another host", function()
+      connections.connect { Name = "other" }
+      assert.are.same({}, calls())
+    end)
   end)
 end)

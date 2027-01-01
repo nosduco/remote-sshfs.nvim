@@ -28,7 +28,7 @@ M.setup = function(opts)
 end
 
 M.is_connected = function()
-  if sshfs_job_id and mount_point and current_host then
+  if mount_point and current_host then
     return true
   end
   return false
@@ -87,10 +87,44 @@ local function leave_mount()
   utils.change_directory(previous_dir)
 end
 
+local function unmount(target)
+  local commands = { { "fusermount", "-u", target }, { "fusermount3", "-u", target }, { "umount", target } }
+  local output = ""
+  for _, command in ipairs(commands) do
+    if vim.fn.executable(command[1]) == 1 then
+      output = output .. vim.fn.system(command)
+      if vim.v.shell_error == 0 then
+        return true
+      end
+    end
+  end
+  return false, output
+end
+
+local function is_mounted(target)
+  local done, stat
+  vim.loop.fs_stat(target, function(_, result)
+    done, stat = true, result
+  end)
+  vim.wait(1000, function()
+    return done
+  end)
+  return not done or (stat ~= nil and stat.dev ~= previous_device)
+end
+
+local function unmount_background(target)
+  local unmounted, output = unmount(target)
+  if unmounted or not is_mounted(target) then
+    return true
+  end
+  vim.notify("Could not unmount " .. target .. ": " .. vim.trim(output), vim.log.levels.ERROR)
+  return false
+end
+
 M.init_host = function(host, ask_pass)
+  leave_mount()
   -- If already connected, disconnect
   if sshfs_job_id then
-    leave_mount()
     -- Kill the SSHFS process
     vim.fn.jobstop(sshfs_job_id)
     if not ask_pass then
@@ -103,6 +137,9 @@ M.init_host = function(host, ask_pass)
   local mount_dir = config.mounts.base_dir .. remote_host
 
   if not ask_pass then
+    if mount_point == mount_dir .. "/" and not unmount_background(mount_dir) then
+      return
+    end
     utils.setup_mount_dir(mount_dir, function()
       local stat = vim.loop.fs_stat(mount_dir)
       previous_device = stat and stat.dev
@@ -298,9 +335,10 @@ M.mount_host = function(host, mount_dir, ask_pass)
         end
         if code == 0 and not config.mounts.unmount_on_exit then
           on_connected()
-        else
-          leave_mount()
+          sshfs_job_id = nil
+          return
         end
+        leave_mount()
         handler.on_exit_handler(data, mount_dir, skip_clean, function()
           sshfs_job_id = nil
           mount_point = nil
@@ -328,18 +366,6 @@ M.mount_host = function(host, mount_dir, ask_pass)
   end)
 end
 
-local function unmount(target)
-  local commands = { { "fusermount", "-u", target }, { "fusermount3", "-u", target }, { "umount", target } }
-  for _, command in ipairs(commands) do
-    if vim.fn.executable(command[1]) == 1 then
-      vim.fn.system(command)
-      if vim.v.shell_error == 0 then
-        return
-      end
-    end
-  end
-end
-
 M.unmount_host = function()
   leave_mount()
   -- Stop the SSHFS job if running
@@ -349,7 +375,11 @@ M.unmount_host = function()
   -- Ensure the mount is unmounted on disk
   if mount_point then
     local target = mount_point:gsub("/$", "")
-    unmount(target)
+    if sshfs_job_id then
+      unmount(target)
+    elseif not unmount_background(target) then
+      return
+    end
     sshfs_job_id = nil
     mount_point = nil
     current_host = nil
