@@ -47,6 +47,7 @@ describe("connections mount", function()
   local original_cwd = vim.fn.getcwd()
   local sleep, ln = vim.fn.exepath "sleep", vim.fn.exepath "ln"
   local rm = vim.fn.fnamemodify(sleep, ":h") .. "/rm"
+  local original_timeout = connections.mount_timeout
   local root, connected
 
   local function add_command(name, body)
@@ -76,6 +77,7 @@ describe("connections mount", function()
     vim.fn.mkdir(root .. "/mnt", "p")
     vim.env.PATH = root .. "/bin"
     vim.notify = function() end
+    connections.mount_timeout = 0
     add_command("sshfs", "exec " .. sleep .. " 30")
     add_command("ssh-keygen", "echo found")
     require("remote-sshfs").setup {
@@ -93,6 +95,7 @@ describe("connections mount", function()
     vim.cmd.cd(original_cwd)
     vim.env.PATH = original_path
     vim.notify = original_notify
+    connections.mount_timeout = original_timeout
     vim.fn.delete(root, "rf")
   end)
 
@@ -138,6 +141,29 @@ describe("connections mount", function()
     connections.connect { Name = "box" }
     vim.wait(1000, function()
       return connected > 1
+    end)
+    assert.are.equal(1, connected)
+  end)
+
+  it("waits for the mount after the login", function()
+    connections.mount_timeout = 5000
+    mounting(("echo Authenticated to box; %s 0.5; "):format(sleep), "exec " .. sleep .. " 30")
+    connections.connect { Name = "box" }
+    vim.wait(3000, function()
+      return connected > 0
+    end)
+    assert.are.equal(1, connected)
+    assert.are.equal("/dev", vim.fn.getcwd())
+  end)
+
+  it("stops waiting for a mount that it can not see", function()
+    connections.mount_timeout = 400
+    add_command("sshfs", "echo Authenticated to box; exec " .. sleep .. " 30")
+    connections.connect { Name = "box" }
+    vim.wait(200)
+    assert.are.equal(0, connected)
+    vim.wait(2000, function()
+      return connected > 0
     end)
     assert.are.equal(1, connected)
   end)

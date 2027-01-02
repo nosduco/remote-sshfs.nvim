@@ -19,7 +19,7 @@ local attempt = 0
 local is_ready = false
 local stopped_jobs = {}
 
-local M = {}
+local M = { mount_timeout = 5000 }
 
 M.setup = function(opts)
   config = opts
@@ -397,7 +397,11 @@ M.mount_host = function(host, mount_dir, ask_pass)
           skip_clean = true
           M.init_host(host, true)
         elseif event == "authenticated" then
-          on_connected()
+          vim.defer_fn(function()
+            if sshfs_job_id == jid then
+              on_connected()
+            end
+          end, M.mount_timeout)
         elseif connected then
           vim.notify("Connection failed: " .. output)
         else

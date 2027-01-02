@@ -55,7 +55,7 @@ M.wait_for_mount = function(mount_dir, previous_device, is_pending, callback)
         if stat and stat.dev ~= previous_device then
           callback()
         else
-          vim.defer_fn(check, 200)
+          vim.defer_fn(check, 50)
         end
       end)
     end)
