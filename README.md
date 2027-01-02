@@ -173,6 +173,12 @@ vim.keymap.set("n", "<leader>ff", function()
 end, {})
 ```
 
+Both pickers search the current working directory when it is inside the mount, and the whole mount otherwise. To search the whole mount from anywhere:
+
+```lua
+api.live_grep({ cwd = connections.get_current_mount_point() })
+```
+
 ### Use Cases
 
 With this plugin you can:

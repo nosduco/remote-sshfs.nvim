@@ -1,3 +1,5 @@
+local utils = require "remote-sshfs.utils"
+
 local M = {}
 
 local file_commands = {
@@ -91,6 +93,20 @@ end
 
 M.to_shell = function(args)
   return table.concat(vim.tbl_map(quote, args), " ")
+end
+
+M.scope = function(host, mount_point, opts)
+  if opts.find_command or #(opts.search_dirs or {}) > 0 then
+    return host, mount_point
+  end
+  local current = opts.cwd and vim.fn.expand(opts.cwd) or vim.fn.getcwd()
+  local relative = utils.relative_path(mount_point, current) or ""
+  if relative == "" then
+    return host, mount_point
+  end
+  local path = host["Path"] or ""
+  path = (path == "" and "." or path:gsub("/+$", "")) .. "/" .. relative
+  return vim.tbl_extend("force", host, { Path = path }), mount_point .. relative .. "/"
 end
 
 M.clear_cache = function()

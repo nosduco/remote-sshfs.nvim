@@ -109,9 +109,9 @@ function M.find_files(opts)
 
   opts = opts or {}
   local mount_point = opts.mount_point or connections.get_current_mount_point()
-  local current_host = connections.get_current_host()
+  local host, directory = search.scope(connections.get_current_host(), mount_point, opts)
 
-  local find_command = search.find_files(current_host, opts)
+  local find_command = search.find_files(host, opts)
   if not find_command then
     vim.notify "Remote host does not support any available find commands (rg, fd, fdfind, where)."
     return
@@ -139,7 +139,7 @@ function M.find_files(opts)
           if filename:sub(1, 2) == "./" then
             filename = filename:sub(3)
           end
-          vim.cmd("edit " .. vim.fn.fnameescape(mount_point .. filename))
+          vim.cmd("edit " .. vim.fn.fnameescape(directory .. filename))
         end,
       },
     }, opts or {})
@@ -157,8 +157,8 @@ function M.live_grep(opts)
   end
 
   opts = opts or {}
-  local current_host = connections.get_current_host()
   local mount_point = opts.mount_point or connections.get_current_mount_point()
+  local host, directory = search.scope(connections.get_current_host(), mount_point, opts)
 
   fzf_lua.fzf_live(
     function(input)
@@ -166,7 +166,7 @@ function M.live_grep(opts)
       if type(query) ~= "string" or query == "" then
         return "true"
       end
-      return search.to_shell(search.live_grep(current_host, query, opts, "always"))
+      return search.to_shell(search.live_grep(host, query, opts, "always"))
     end,
     vim.tbl_deep_extend("force", {
       prompt = "Remote Grep> ",
@@ -191,7 +191,7 @@ function M.live_grep(opts)
           if filename:sub(1, 2) == "./" then
             filename = filename:sub(3)
           end
-          vim.cmd("edit " .. vim.fn.fnameescape(mount_point .. filename))
+          vim.cmd("edit " .. vim.fn.fnameescape(directory .. filename))
           pcall(vim.api.nvim_win_set_cursor, 0, { tonumber(lnum), tonumber(col) - 1 })
           vim.cmd "normal! zz"
         end,

@@ -142,4 +142,66 @@ describe("remote search", function()
     assert.are.equal("rg in home", run(search.find_files({ Name = "box", Port = "2222" }, {}))[1])
     assert.are.equal("fd in home", run(search.find_files({ Name = "box", Port = "2200" }, {}))[1])
   end)
+
+  describe("scope", function()
+    local original_directory = vim.fn.getcwd()
+    local mount
+
+    before_each(function()
+      root = vim.loop.fs_realpath(root)
+      mount = root .. "/mnt/box/"
+      for _, path in ipairs { "mnt/box/src/my app", "mnt/box-old/src", "home/src/my app", "srv/src/my app" } do
+        vim.fn.mkdir(root .. "/" .. path, "p")
+      end
+    end)
+
+    after_each(function()
+      vim.api.nvim_set_current_dir(original_directory)
+    end)
+
+    it("is the current directory inside the mount", function()
+      vim.api.nvim_set_current_dir(mount .. "src/my app")
+      for _, path in ipairs { false, "", "srv", root .. "/srv", root .. "/srv/" } do
+        if path == "srv" then
+          vim.loop.fs_symlink(root .. "/srv", root .. "/home/srv")
+        end
+        local scoped, directory = search.scope({ Name = "box", Port = "22", Path = path or nil }, mount, {})
+        assert.are.equal(mount .. "src/my app/", directory)
+        assert.are.equal("22", scoped.Port)
+        assert.are.equal("rg in my app", run(search.find_files(scoped, {}))[1])
+        assert.are.equal("rg in my app", run(search.live_grep(scoped, "needle", {}))[1])
+      end
+    end)
+
+    it("is the whole mount everywhere else", function()
+      for _, path in ipairs { root, mount, root .. "/mnt/box-old/src" } do
+        vim.api.nvim_set_current_dir(path)
+        local scoped, directory = search.scope(host, mount, {})
+        assert.are.same({ host, mount }, { scoped, directory })
+      end
+    end)
+
+    it("is the requested directory", function()
+      local _, directory = search.scope(host, mount, { cwd = mount .. "src" })
+      assert.are.equal(mount .. "src/", directory)
+      vim.api.nvim_set_current_dir(mount .. "src")
+      _, directory = search.scope(host, mount, { cwd = mount })
+      assert.are.equal(mount, directory)
+    end)
+
+    it("is the whole mount for custom directories and commands", function()
+      vim.api.nvim_set_current_dir(mount .. "src")
+      for _, opts in ipairs { { search_dirs = { "doc" } }, { find_command = { "ssh", "box", "fd" } } } do
+        local scoped, directory = search.scope(host, mount, opts)
+        assert.are.same({ host, mount }, { scoped, directory })
+      end
+    end)
+
+    it("is found when the mount is reached through a link", function()
+      vim.loop.fs_symlink(root .. "/mnt", root .. "/link")
+      vim.api.nvim_set_current_dir(root .. "/link/box/src")
+      local _, directory = search.scope(host, root .. "/link/box/", {})
+      assert.are.equal(root .. "/link/box/src/", directory)
+    end)
+  end)
 end)
