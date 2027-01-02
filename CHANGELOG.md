@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.8.5](https://github.com/nosduco/remote-sshfs.nvim/compare/v0.8.4...v0.8.5) (2027-01-02)
+
+
+### Bug Fixes
+
+* show why a connection failed, and only when it did ([#107](https://github.com/nosduco/remote-sshfs.nvim/issues/107)) ([22ac38a](https://github.com/nosduco/remote-sshfs.nvim/commit/22ac38a0870b46923fffebebdddce30cbf08fef9))
+
+
+### CI/CD
+
+* move to the maintained release-please action ([#102](https://github.com/nosduco/remote-sshfs.nvim/issues/102)) ([f93f590](https://github.com/nosduco/remote-sshfs.nvim/commit/f93f590627b787d61808d327fb56c538aed0ecbf))
+* report the checks of release pull requests ([#106](https://github.com/nosduco/remote-sshfs.nvim/issues/106)) ([abc40f0](https://github.com/nosduco/remote-sshfs.nvim/commit/abc40f00bf83f793f51f7d8a06907a96ef1b3f53))
+* run the checks on release pull requests ([#105](https://github.com/nosduco/remote-sshfs.nvim/issues/105)) ([477932f](https://github.com/nosduco/remote-sshfs.nvim/commit/477932f5623c70456f6b4d6ef20033e028d771ed))
+* update the checks and stop waiting for package lists ([#101](https://github.com/nosduco/remote-sshfs.nvim/issues/101)) ([1edcb93](https://github.com/nosduco/remote-sshfs.nvim/commit/1edcb93840315d9af788ef7a6f2b7e5d6049201b))
+
 ## [0.8.4](https://github.com/nosduco/remote-sshfs.nvim/compare/v0.8.3...v0.8.4) (2027-01-02)
 
 
