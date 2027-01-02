@@ -146,7 +146,7 @@ require('remote-sshfs').setup{
 
 ### Keybinds
 
-For conveninece, it is recommended to setup keymappings for these commands.
+For convenience, it is recommended to setup keymappings for these commands.
 
 Setup keymappings using Lua:
 
@@ -177,7 +177,7 @@ end, {})
 
 With this plugin you can:
 
-- Connect and mount a remote host via SSHFS using the `:RemoteSSHFSConnect` command. This command will trigger a picker to appear where you can select hosts that have been parsed from your SSH config files. Upon selecting a host, remote-sshfs will mount the host (by default at `~/.sshfs/<hostname>`) and change the current working directory to that folder. Additionally, by default, once vim closes the mount will be automatically unmounted and cleaned.
+- Connect and mount a remote host via SSHFS using the `:RemoteSSHFSConnect` command. This command will trigger a picker to appear where you can select hosts that have been parsed from your SSH config files. Upon selecting a host, remote-sshfs will mount the host (by default at `~/.sshfs/<hostname>`) and change the current working directory to that folder. Additionally, by default, once vim closes the mount will be automatically unmounted.
 - Disconnect from a remote host that you're current connected to using the `:RemoteSSHFSDisconnect` command
 - Select a SSH config to edit via a picker by using the `:RemoteSSHFSEdit` command
 - Utilize Telescope Find Files functionality completely remote via SSH by using the `:RemoteSSHFSFindFiles` command (<strong>Note: the remote server must have either [ripgrep](https://github.com/BurntSushi/ripgrep), [fd/fdfind](https://github.com/sharkdp/fd), or the where command</strong>)
@@ -211,7 +211,7 @@ Example:
 
 ```lua
 require("remote-sshfs").callback.on_connect_success:add(function(host, mount_dir)
-  vim.notify("Mounted " .. host .. " at " .. mount_dir)
+  vim.notify("Mounted " .. host["Name"] .. " at " .. mount_dir)
 end)
 ```
 
@@ -343,4 +343,4 @@ Using the full config is quicker if plenary is already managed by your setup, bu
 
 ## 📜 License
 
-remote-sshfs.nvim is released under the MIT license. please see the [LICENSE](https://giuthub.com/nosduco/remote-sshfs.nvim/blob/main/LICENSE) file for details.
+remote-sshfs.nvim is released under the MIT license. please see the [LICENSE](https://github.com/nosduco/remote-sshfs.nvim/blob/main/LICENSE) file for details.
