@@ -256,6 +256,50 @@ describe("connections mount", function()
       assert.are.equal(1, #failures())
       assert.is_truthy(failures()[1]:find("Permission denied", 1, true))
     end)
+
+    local function connect_with(body)
+      add_command("sshfs", body)
+      connections.connect { Name = "box" }
+      vim.wait(1500, function()
+        return #failures() > 0
+      end)
+    end
+
+    it("is a failure when the reason arrives together with a read error", function()
+      connect_with "printf 'Permission denied\\nread: Connection reset by peer\\n'; exit 1"
+      assert.are.same({ "Connection failed: Permission denied" }, failures())
+    end)
+
+    it("is one failure with everything that was printed", function()
+      connect_with(("echo Authorized users only; %s 0.2; echo Permission denied; exit 1"):format(sleep))
+      assert.are.same({ "Connection failed: Authorized users only\nPermission denied" }, failures())
+    end)
+
+    it("is a failure when sshfs stops without printing anything", function()
+      connect_with "exit 3"
+      assert.are.same({ "Connection failed: sshfs exited with code 3" }, failures())
+    end)
+
+    it("is not a failure when the connection succeeds", function()
+      local notice = "echo Warning: Permanently added box to the list of known hosts."
+      connect_with(("%s; %s 0.2; echo Authenticated to box; exec %s 30"):format(notice, sleep, sleep))
+      assert.are.equal(1, connected)
+      assert.are.same({}, failures())
+    end)
+
+    it("is a failure when the connection drops later", function()
+      connect_with(("echo Authenticated to box; %s 0.2; echo Timeout; exec %s 30"):format(sleep, sleep))
+      assert.are.same({ "Connection failed: Timeout" }, failures())
+    end)
+
+    it("asks for the password when the request arrives together with a read error", function()
+      local events = {}
+      local data = { "ssh_askpass: exec: No such file", "read: Connection reset by peer", "" }
+      require("remote-sshfs.handler").sshfs_wrapper(data, function(event)
+        table.insert(events, event)
+      end)
+      assert.are.same({ "ask_pass" }, events)
+    end)
   end)
 
   describe("directory", function()
