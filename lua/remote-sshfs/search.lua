@@ -9,15 +9,22 @@ local file_commands = {
 
 local host_commands = {}
 
-local function ssh(host, args)
-  return vim.list_extend({ "ssh", "-C", host["Name"] }, args)
+local function quote(arg)
+  if arg:match "^[%w%%+,./:=@_-]+$" then
+    return arg
+  end
+  return "'" .. arg:gsub("[\\']", "'\\%0'") .. "'"
+end
+
+local function ssh(host, command)
+  return { "ssh", "-C", host["Name"], command }
 end
 
 local function get_file_command(host)
   local name = host["Name"]
   if not host_commands[name] then
     for _, args in ipairs(file_commands) do
-      vim.fn.system(ssh(host, { "which", args[1] }))
+      vim.fn.system(ssh(host, "which " .. args[1]))
       if vim.v.shell_error == 0 then
         host_commands[name] = args
         break
@@ -72,6 +79,10 @@ local function add_file_options(args, command, opts)
   return args
 end
 
+M.to_shell = function(args)
+  return table.concat(vim.tbl_map(quote, args), " ")
+end
+
 M.clear_cache = function()
   host_commands = {}
 end
@@ -85,7 +96,13 @@ M.find_files = function(host, opts)
     return add_file_options(vim.deepcopy(custom), custom[3], opts)
   end
   local args = get_file_command(host)
-  return args and ssh(host, add_file_options(args, args[1], opts))
+  if not args then
+    return nil
+  end
+  if args[1] == "where" then
+    return ssh(host, table.concat(args, " "))
+  end
+  return ssh(host, M.to_shell(add_file_options(args, args[1], opts)))
 end
 
 M.grep_options = function(opts)
@@ -110,7 +127,7 @@ M.live_grep = function(host, query, opts, color)
   vim.list_extend(args, M.grep_options(opts))
   vim.list_extend(args, { "--", query })
   local search_dirs = opts.search_dirs or {}
-  return ssh(host, vim.list_extend(args, #search_dirs > 0 and search_dirs or { "." }))
+  return ssh(host, M.to_shell(vim.list_extend(args, #search_dirs > 0 and search_dirs or { "." })))
 end
 
 return M

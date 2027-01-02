@@ -117,7 +117,7 @@ function M.find_files(opts)
     return
   end
 
-  local cmd_str = table.concat(find_command, " ")
+  local cmd_str = search.to_shell(find_command)
 
   fzf_lua.fzf_exec(
     cmd_str,
@@ -165,7 +165,7 @@ function M.live_grep(opts)
       if not query or query == "" then
         return "true"
       end
-      return table.concat(search.live_grep(current_host, vim.fn.shellescape(query), opts, "always"), " ")
+      return search.to_shell(search.live_grep(current_host, query, opts, "always"))
     end,
     vim.tbl_deep_extend("force", {
       prompt = "Remote Grep> ",

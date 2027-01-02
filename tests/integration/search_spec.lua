@@ -2,6 +2,7 @@ local search = require "remote-sshfs.search"
 
 describe("remote search", function()
   local original_path = vim.env.PATH
+  local original_shell = vim.o.shell
   local root
   local host = { Name = "box" }
 
@@ -16,6 +17,7 @@ describe("remote search", function()
   end
 
   before_each(function()
+    vim.o.shell = "/bin/sh"
     root = vim.fn.tempname()
     vim.fn.mkdir(root .. "/bin", "p")
     vim.fn.mkdir(root .. "/home", "p")
@@ -30,6 +32,7 @@ describe("remote search", function()
 
   after_each(function()
     vim.env.PATH = original_path
+    vim.o.shell = original_shell
     vim.fn.delete(root, "rf")
   end)
 
@@ -83,5 +86,31 @@ describe("remote search", function()
     search.live_grep(host, "two", opts)
     assert.are.same({ additional_args = { "--hidden" }, type_filter = "lua" }, opts)
     assert.are.same({ "--hidden", "--type=lua" }, search.grep_options(opts))
+  end)
+
+  it("sends the search text as a single argument", function()
+    for _, text in ipairs { "hello world", "it's $HOME", 'a "b" `c` $(d) \\d+', "x; touch pwned", "* ~ # | & <>" } do
+      local result = run(search.live_grep(host, text, {}))
+      assert.are.same({ "--", text, "." }, vim.list_slice(result, #result - 2))
+    end
+    assert.is_nil(vim.loop.fs_stat(root .. "/home/pwned"))
+  end)
+
+  it("sends file options as single arguments", function()
+    local result = run(search.find_files(host, { search_file = "my file", search_dirs = { "a dir" } }))
+    assert.are.same({ "-g", "*my file*", "a dir" }, vim.list_slice(result, #result - 2))
+  end)
+
+  it("keeps its arguments when it runs through a shell", function()
+    local text = "it's; $HOME"
+    local result = run(search.to_shell(search.live_grep(host, text, {})))
+    assert.are.same({ "--", text, "." }, vim.list_slice(result, #result - 2))
+  end)
+
+  it("leaves the wildcard of the where command unquoted", function()
+    vim.fn.delete(root .. "/bin/rg")
+    vim.fn.delete(root .. "/bin/fd")
+    add_command("where", "exit 0")
+    assert.are.equal("where /r . *", search.find_files(host, {})[4])
   end)
 end)
