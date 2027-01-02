@@ -1,6 +1,18 @@
 local log = require "remote-sshfs.log"
 
-local M = {}
+local M = { is_windows = package.config:sub(1, 1) == "\\" }
+
+M.normalize = function(path)
+  return M.is_windows and (path:gsub("\\", "/")) or path
+end
+
+M.find_sshfs = function()
+  if vim.fn.executable "sshfs" == 1 then
+    return M.is_windows and vim.fn.exepath "sshfs" or "sshfs"
+  end
+  local path = "C:/Program Files/SSHFS-Win/bin/sshfs.exe"
+  return M.is_windows and vim.fn.executable(path) == 1 and path or nil
+end
 
 M.setup_sshfs = function(config)
   local sshfs_folder = config.mounts.base_dir
@@ -19,6 +31,14 @@ end
 
 M.setup_mount_dir = function(mount_dir, callback)
   log.line("util", "Setting up mount directory " .. mount_dir)
+  if M.is_windows then
+    local stat, parent = vim.loop.fs_stat(mount_dir), vim.loop.fs_stat(vim.fn.fnamemodify(mount_dir, ":h"))
+    if stat and parent and stat.dev == parent.dev then
+      vim.loop.fs_rmdir(mount_dir)
+    end
+    callback()
+    return
+  end
   if not M.file_exists(mount_dir) then
     log.line("util", "Creating mount directory " .. mount_dir)
     local ok, err = vim.loop.fs_mkdir(mount_dir, tonumber("700", 8))
@@ -167,7 +187,7 @@ M.parse_hosts_from_configs = function(ssh_configs)
       local lines = vim.fn.systemlist(ssh_cmd)
       if vim.v.shell_error == 0 then
         for _, line in ipairs(lines) do
-          local key, value = line:match "^%s*(%S+)%s+(.*)$"
+          local key, value = line:match "^%s*(%S+)%s+(.-)\r?$"
           if key and value then
             local k = key:lower()
             local name = setting_names[k]
@@ -207,9 +227,9 @@ M.parse_host_from_command = function(command)
 end
 
 M.relative_path = function(root, path)
-  root = root:gsub("/+$", "")
-  path = vim.fn.simplify(vim.fn.fnamemodify(path, ":p")):gsub("/+$", "") .. "/"
-  local parent = vim.loop.fs_realpath(vim.fn.fnamemodify(root, ":h")) or ""
+  root = M.normalize(root):gsub("/+$", "")
+  path = M.normalize(vim.fn.simplify(vim.fn.fnamemodify(path, ":p"))):gsub("/+$", "") .. "/"
+  local parent = M.normalize(vim.loop.fs_realpath(vim.fn.fnamemodify(root, ":h")) or "")
   for _, base in ipairs { root .. "/", parent .. "/" .. vim.fn.fnamemodify(root, ":t") .. "/" } do
     if vim.startswith(path, base) then
       return path:sub(#base + 1, -2)
