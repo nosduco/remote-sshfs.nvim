@@ -22,8 +22,9 @@ describe("remote search", function()
     vim.fn.mkdir(root .. "/bin", "p")
     vim.fn.mkdir(root .. "/home", "p")
     vim.env.PATH = root .. "/bin"
-    add_command("ssh", ('[ "$1" = -C ] && shift; shift; cd %s/home && eval "$*"'):format(root))
-    add_command("which", ("[ -f %s/bin/$1 ]"):format(root))
+    local options = 'PORT=22; while [ $# -gt 1 ]; do [ "$1" = -p ] && PORT=$2; shift; done; export PORT; '
+    add_command("ssh", (options .. 'cd %s/home && eval "$1"'):format(root))
+    add_command("which", ('[ "$1 $PORT" != "rg 2200" ] && [ -f %s/bin/$1 ]'):format(root))
     for _, name in ipairs { "rg", "fd" } do
       add_command(name, ('echo "%s in ${PWD##*/}"; for arg; do echo "$arg"; done'):format(name))
     end
@@ -127,5 +128,18 @@ describe("remote search", function()
   it("does not search elsewhere when the mounted folder is missing", function()
     vim.fn.system(search.find_files({ Name = "box", Path = "gone" }, {}))
     assert.are_not.equal(0, vim.v.shell_error)
+  end)
+
+  it("uses the user and port of the connection", function()
+    local typed = { Name = "box", User = "me", Port = "2222" }
+    local target = { "ssh", "-C", "-p", "2222", "me@box" }
+    assert.are.same(target, vim.list_slice(search.find_files(typed, {}), 1, 5))
+    assert.are.same(target, vim.list_slice(search.live_grep(typed, "needle", {}), 1, 5))
+    assert.are.same({ "ssh", "-C", "box" }, vim.list_slice(search.find_files(host, {}), 1, 3))
+  end)
+
+  it("looks up the search command for each port", function()
+    assert.are.equal("rg in home", run(search.find_files({ Name = "box", Port = "2222" }, {}))[1])
+    assert.are.equal("fd in home", run(search.find_files({ Name = "box", Port = "2200" }, {}))[1])
   end)
 end)

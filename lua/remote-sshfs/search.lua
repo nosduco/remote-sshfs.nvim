@@ -17,11 +17,16 @@ local function quote(arg)
 end
 
 local function ssh(host, command)
-  return { "ssh", "-C", host["Name"], command }
+  local args = { "ssh", "-C" }
+  if host["Port"] then
+    vim.list_extend(args, { "-p", host["Port"] })
+  end
+  local target = host["User"] and host["User"] .. "@" .. host["Name"] or host["Name"]
+  return vim.list_extend(args, { target, command })
 end
 
 local function get_file_command(host)
-  local name = host["Name"]
+  local name = table.concat(ssh(host, ""), " ")
   if not host_commands[name] then
     for _, args in ipairs(file_commands) do
       vim.fn.system(ssh(host, "which " .. args[1]))
