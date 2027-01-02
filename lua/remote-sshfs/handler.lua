@@ -5,17 +5,24 @@ local log = require "remote-sshfs.log"
 local M = {}
 
 M.sshfs_wrapper = function(data, callback, is_stopped)
-  local output = table.concat(data, "\n")
-  log.line("sshfs", output)
-  if is_stopped or output == "" or string.match(output, "read:") then
+  log.line("sshfs", table.concat(data, "\n"))
+  local lines = {}
+  for _, line in ipairs(data) do
+    line = line:gsub("\r", "")
+    if line ~= "" and not line:find("read:", 1, true) then
+      table.insert(lines, line)
+    end
+  end
+  if is_stopped or #lines == 0 then
     return
   end
+  local output = table.concat(lines, "\n")
   if string.match(output, "ssh_askpass") then
     M.askpass_handler(callback)
   elseif string.match(output, "Authenticated") then
     callback "authenticated"
   else
-    vim.notify("Connection failed: " .. string.gsub(tostring(output), "\r\n", ""))
+    callback("output", output)
   end
   -- TODO: Add mount point handler (and other handlers)
 end

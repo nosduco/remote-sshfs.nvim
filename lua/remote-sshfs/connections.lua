@@ -383,6 +383,7 @@ M.mount_host = function(host, mount_dir, ask_pass)
     local spec_mount_point = mount_dir .. "/"
     local spec_host = host
     local connected = false
+    local messages = {}
     local function on_connected()
       if not connected then
         connected = true
@@ -391,12 +392,16 @@ M.mount_host = function(host, mount_dir, ask_pass)
       end
     end
     local function on_output(jid, data)
-      handler.sshfs_wrapper(data, function(event)
+      handler.sshfs_wrapper(data, function(event, output)
         if event == "ask_pass" then
           skip_clean = true
           M.init_host(host, true)
         elseif event == "authenticated" then
           on_connected()
+        elseif connected then
+          vim.notify("Connection failed: " .. output)
+        else
+          table.insert(messages, output)
         end
       end, stopped_jobs[jid])
     end
@@ -411,6 +416,10 @@ M.mount_host = function(host, mount_dir, ask_pass)
           on_connected()
           sshfs_job_id = nil
           return
+        end
+        if not connected and not stopped_jobs[jid] and vim.v.exiting == vim.NIL then
+          local reason = #messages > 0 and table.concat(messages, "\n") or "sshfs exited with code " .. code
+          vim.notify("Connection failed: " .. reason)
         end
         leave_mount()
         handler.on_exit_handler(data, mount_dir, skip_clean, function()
