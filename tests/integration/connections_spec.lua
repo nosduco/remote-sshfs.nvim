@@ -359,4 +359,47 @@ describe("connections mount", function()
       assert.are.same({ "box ssh-ed25519 KEY" }, known_hosts())
     end)
   end)
+
+  describe("command", function()
+    local function connect(arguments)
+      local config = root .. "/config"
+      vim.fn.writefile({ "Host box", "  HostName box.example", "  Port 2222", "  User me", "  # Path=/srv" }, config)
+      add_command("ssh", "exit 0")
+      add_command("ssh-keygen", ('echo "$2" > %s/lookup; echo found'):format(root))
+      add_command("sshfs", ('echo "$*" > %s/calls; exec %s 30'):format(root, sleep))
+      require("remote-sshfs").setup {
+        connections = { ssh_configs = { config }, ssh_known_hosts = root .. "/known_hosts", sshfs_args = {} },
+        mounts = { base_dir = root .. "/mnt/" },
+        ui = { confirm = { connect = false } },
+      }
+      vim.cmd("RemoteSSHFSConnect " .. arguments)
+      vim.wait(2000, function()
+        return #calls() > 0
+      end, 20)
+      return calls()[1]:match "%-p .*", vim.fn.readfile(root .. "/lookup")[1]
+    end
+
+    it("uses the ssh config of a typed host", function()
+      local arguments, lookup = connect "box"
+      assert.are.equal("-p 2222 me@box:/srv " .. root .. "/mnt/box", arguments)
+      assert.are.equal("[box.example]:2222", lookup)
+    end)
+
+    it("prefers what was typed over the ssh config", function()
+      local arguments = connect "you@box:/tmp -p 2200"
+      assert.are.equal("-p 2200 you@box:/tmp " .. root .. "/mnt/box", arguments)
+    end)
+
+    it("does not change the ssh config of the host", function()
+      connect "you@box:/tmp -p 2200"
+      local host = connections.list_hosts().box
+      assert.are.same({ "me", "2222", "/srv" }, { host["User"], host["Port"], host["Path"] })
+    end)
+
+    it("connects to a host that is not in the ssh config", function()
+      local arguments, lookup = connect "you@other -p 2200"
+      assert.are.equal("-p 2200 you@other: " .. root .. "/mnt/other", arguments)
+      assert.are.equal("[other]:2200", lookup)
+    end)
+  end)
 end)
