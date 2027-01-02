@@ -10,6 +10,7 @@ on:
       - CHANGELOG.md
       - version.txt
       - .github/.release-please-manifest.json
+  workflow_dispatch:
 
 jobs:
   check:
