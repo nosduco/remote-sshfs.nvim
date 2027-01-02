@@ -290,37 +290,16 @@ and vanishes as soon as you disconnect.
 
 </details>
 
-### File-browser / tree integrations
+### File browser integrations
 
 <details>
 <summary><b>Oil.nvim</b></summary>
 
-`remote-sshfs.nvim` also provides convenience helpers for
-[oil.nvim](https://github.com/stevearc/oil.nvim):
+Show the connected host in the winbar of every [oil.nvim](https://github.com/stevearc/oil.nvim) window that is browsing the mount (Neovim 0.8 or newer):
 
 ```lua
--- lua/plugins/oil.lua  /  wherever you configure oil.nvim
-
-require("oil").setup {
-  columns = {
-    "icon",
-    require("remote-sshfs.filebrowser.oil").column { hl = "DiagnosticHint" },
-    "mtime",
-  },
-}
-
--- Alternatively (or additionally) show the host in the win-bar of every Oil
--- buffer:
-require("remote-sshfs.filebrowser.oil").attach_winbar { hl = "DiagnosticHint" }
+require("remote-sshfs.filebrowser.oil").attach_winbar({ hl = "DiagnosticHint" })
 ```
-
-Result (only while connected):
-
-```
-󰀻 myserver   … <directory listing follows>
-```
-
-The helpers automatically hide themselves when you disconnect.
 
 </details>
 

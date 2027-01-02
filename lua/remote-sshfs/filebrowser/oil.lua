@@ -1,77 +1,38 @@
--- remote-sshfs ⇄ oil.nvim integration
---
--- This helper adds visual cues inside Oil buffers when the user browses a
--- directory located on a remote-sshfs mount.
---
--- 1. Column – shows "󰀻 <host>" in the root row
--- 2. Winbar – sets the same label in the local winbar for Oil buffers
+local connections = require "remote-sshfs.connections"
+local utils = require "remote-sshfs.utils"
 
-local helper = require "remote-sshfs.integration"
+local label = "%{v:lua.require'remote-sshfs.statusline'.status()}"
 
 local M = {}
 
--------------------------------------------------------------------------------
--- utils ----------------------------------------------------------------------
--------------------------------------------------------------------------------
-
-local function host_label()
-  return helper.label()
+local function is_remote(buf)
+  local directory = require("oil").get_current_dir(buf)
+  local mount_point = connections.get_current_mount_point()
+  return directory and mount_point and connections.is_connected() and utils.relative_path(mount_point, directory)
 end
 
--------------------------------------------------------------------------------
--- 1. Column ------------------------------------------------------------------
--------------------------------------------------------------------------------
-
----Create an Oil column module displaying the current host label.
----@param opts table|nil { hl = 'HighlightGroup' }
-function M.column(opts)
-  opts = opts or {}
-
-  return function()
-    local label = host_label()
-    if not label then
-      return nil
-    end
-
-    local hl = opts.hl or "DiagnosticHint"
-    return {
-      ---@param entry table Oil row entry
-      ---@return string, string? text, highlight
-      get_text = function(entry)
-        if entry.name == "." then
-          return label, hl
-        end
-        return "", nil
-      end,
-      column_width = #label,
-    }
+M.attach_winbar = function(opts)
+  if vim.fn.exists "+winbar" == 0 then
+    return
   end
-end
-
--------------------------------------------------------------------------------
--- 2. Winbar ------------------------------------------------------------------
--------------------------------------------------------------------------------
-
-function M.attach_winbar(opts)
-  opts = opts or {}
-
-  vim.api.nvim_create_autocmd("FileType", {
-    pattern = "oil",
-    group = vim.api.nvim_create_augroup("RemoteSSHFSOilWinbar", { clear = true }),
-    callback = function()
-      local label = host_label()
-      if not label then
-        vim.opt_local.winbar = nil
+  local winbar = "%#" .. (opts and opts.hl or "DiagnosticHint") .. "#" .. label .. "%*"
+  local function update(args)
+    vim.schedule(function()
+      if not vim.api.nvim_buf_is_valid(args.buf) then
         return
       end
-
-      local hl = opts.hl or "DiagnosticHint"
-      if hl and vim.fn.hlexists(hl) == 1 then
-        label = string.format("%%#%s#%s%%*", hl, label)
+      local value = is_remote(args.buf) and winbar or ""
+      for _, win in ipairs(vim.fn.win_findbuf(args.buf)) do
+        local current = vim.api.nvim_get_option_value("winbar", { scope = "local", win = win })
+        if value ~= "" or current:find(label, 1, true) then
+          vim.api.nvim_set_option_value("winbar", value, { scope = "local", win = win })
+        end
       end
-      vim.opt_local.winbar = label
-    end,
-  })
+    end)
+  end
+  local group = vim.api.nvim_create_augroup("RemoteSSHFSOilWinbar", { clear = true })
+  vim.api.nvim_create_autocmd({ "BufEnter", "BufWinEnter" }, { group = group, pattern = "oil://*", callback = update })
+  vim.api.nvim_create_autocmd("FileType", { group = group, pattern = "oil", callback = update })
 end
 
 return M
