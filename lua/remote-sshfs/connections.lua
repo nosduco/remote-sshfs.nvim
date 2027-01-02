@@ -452,7 +452,12 @@ M.unmount_host = function()
     local target = mount_point:gsub("/$", "")
     if sshfs_job_id then
       unmount(target)
-    elseif not unmount_background(target) then
+      if handler.clean_mount_folders then
+        vim.fn.jobwait({ sshfs_job_id }, 2000)
+      end
+    elseif unmount_background(target) then
+      handler.on_exit_handler(nil, target, false, function() end)
+    else
       return
     end
     sshfs_job_id = nil

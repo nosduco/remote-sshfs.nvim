@@ -46,6 +46,7 @@ describe("connections mount", function()
   local original_notify = vim.notify
   local original_cwd = vim.fn.getcwd()
   local sleep, ln = vim.fn.exepath "sleep", vim.fn.exepath "ln"
+  local rm = vim.fn.fnamemodify(sleep, ":h") .. "/rm"
   local root, connected
 
   local function add_command(name, body)
@@ -348,6 +349,71 @@ describe("connections mount", function()
     it("keeps the mount when connecting to another host", function()
       connections.connect { Name = "other" }
       assert.are.same({}, calls())
+    end)
+  end)
+
+  describe("mount folder", function()
+    local handler = require "remote-sshfs.handler"
+    local folder, used
+
+    local function connect()
+      local expected = connected + 1
+      connections.connect { Name = "box" }
+      vim.wait(3000, function()
+        return connected == expected and vim.fn.filereadable(used) == 1
+      end)
+      vim.wait(100)
+      assert.are.equal(expected, connected)
+    end
+
+    before_each(function()
+      handler.clean_mount_folders = true
+      folder = root .. "/mnt/box"
+      used = folder .. "/used"
+      local release = ("%s 0.3; %s %s"):format(sleep, rm, used)
+      local run = "trap '%s; exit' TERM; echo > %s; echo Authenticated to box; %s 30 & wait"
+      add_command("sshfs", run:format(release, used, sleep))
+    end)
+
+    it("is removed on disconnect", function()
+      connect()
+      connections.unmount_host()
+      assert.are.equal(0, vim.fn.isdirectory(folder))
+      assert.is_false(connections.is_connected())
+    end)
+
+    it("is created again for the next connection", function()
+      connect()
+      connections.unmount_host()
+      connect()
+      assert.are.equal(1, vim.fn.isdirectory(folder))
+      assert.is_true(connections.is_connected())
+    end)
+
+    it("is removed on disconnect from a background mount", function()
+      require("remote-sshfs").config.mounts.unmount_on_exit = false
+      add_command("sshfs", "echo > " .. used)
+      add_command("fusermount3", rm .. " " .. used)
+      connect()
+      connections.unmount_host()
+      assert.are.equal(0, vim.fn.isdirectory(folder))
+      assert.is_false(connections.is_connected())
+    end)
+
+    it("is kept when it has other files", function()
+      connect()
+      vim.fn.writefile({ "text" }, folder .. "/other")
+      connections.unmount_host()
+      assert.are.same({ "text" }, vim.fn.readfile(folder .. "/other"))
+      assert.is_false(connections.is_connected())
+    end)
+
+    it("is kept by default", function()
+      handler.clean_mount_folders = false
+      connect()
+      connections.unmount_host()
+      vim.wait(600)
+      assert.are.equal(1, vim.fn.isdirectory(folder))
     end)
   end)
 
