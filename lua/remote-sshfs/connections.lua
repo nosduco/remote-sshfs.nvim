@@ -16,6 +16,7 @@ local previous_device = nil
 local previous_dir = nil
 local mount_path = nil
 local attempt = 0
+local is_ready = false
 local stopped_jobs = {}
 
 local M = {}
@@ -30,7 +31,7 @@ M.setup = function(opts)
 end
 
 M.is_connected = function()
-  if mount_point and current_host then
+  if is_ready and mount_point and current_host then
     return true
   end
   return false
@@ -385,6 +386,7 @@ M.mount_host = function(host, mount_dir, ask_pass)
     local function on_connected()
       if not connected then
         connected = true
+        is_ready = true
         handler.authenticated_handler(host, mount_dir)
       end
     end
@@ -423,6 +425,7 @@ M.mount_host = function(host, mount_dir, ask_pass)
       return
     end
     sshfs_job_id = id
+    is_ready = false
     mount_point = spec_mount_point
     current_host = spec_host
     utils.wait_for_mount(mount_dir, previous_device, function()

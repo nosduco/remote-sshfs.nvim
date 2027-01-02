@@ -98,7 +98,9 @@ describe("connections mount", function()
 
   it("disconnects with fusermount3 when fusermount is missing", function()
     add_command("fusermount3", 'echo "fusermount3 $*" >> ' .. root .. "/calls")
+    add_command("sshfs", "echo Authenticated to box; exec " .. sleep .. " 30")
     connections.connect { Name = "box" }
+    vim.wait(3000, connections.is_connected)
     assert.is_true(connections.is_connected())
     connections.unmount_host()
     assert.are.same({ "fusermount3 -u " .. root .. "/mnt/box" }, calls())
@@ -146,7 +148,32 @@ describe("connections mount", function()
       return connected > 0
     end)
     assert.are.equal(0, connected)
+    assert.is_false(connections.is_connected())
     assert.are.equal(original_cwd, vim.fn.getcwd())
+  end)
+
+  it("is connected when the connection is reported", function()
+    local reported
+    require("remote-sshfs").callback.on_connect_success:set(function(host)
+      reported = { connections.is_connected(), connections.get_current_host() == host }
+    end)
+    mounting("", "exec " .. sleep .. " 30")
+    connections.connect { Name = "box" }
+    vim.wait(3000, function()
+      return reported ~= nil
+    end)
+    assert.are.same({ true, true }, reported)
+  end)
+
+  it("is not connected while it connects again", function()
+    add_command("sshfs", "echo Authenticated to box; exec " .. sleep .. " 30")
+    connections.connect { Name = "box" }
+    vim.wait(3000, connections.is_connected)
+    assert.is_true(connections.is_connected())
+    add_command("sshfs", "exec " .. sleep .. " 30")
+    connections.connect { Name = "box" }
+    vim.wait(300)
+    assert.is_false(connections.is_connected())
   end)
 
   it("does not mistake the mount of another session for a new connection", function()
@@ -426,6 +453,7 @@ describe("connections mount", function()
       vim.ui.input = function(_, callback)
         callback(answer)
       end
+      add_command("sshfs", "echo Authenticated to box; exec " .. sleep .. " 30")
       add_command("ssh-keygen", '[ "$1" = -lf ] && echo "256 SHA256:fingerprint"')
       add_command("ssh", "exit 0")
     end)
