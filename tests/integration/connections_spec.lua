@@ -173,6 +173,63 @@ describe("connections mount", function()
     assert.are.equal(1, connected)
   end)
 
+  describe("output", function()
+    local messages
+
+    local function failures()
+      return vim.tbl_filter(function(message)
+        return vim.startswith(message, "Connection failed")
+      end, messages)
+    end
+
+    local function connect()
+      local expected = connected + 1
+      connections.connect { Name = "box" }
+      vim.wait(3000, function()
+        return connected == expected and vim.fn.filereadable(root .. "/ready") == 1
+      end)
+      assert.are.equal(expected, connected)
+    end
+
+    before_each(function()
+      messages = {}
+      vim.notify = function(message)
+        table.insert(messages, message)
+      end
+      local trap = "trap 'echo Killed by signal 15.; echo > %s/stopped; exit 1' TERM; echo Authenticated to box; "
+      add_command("sshfs", (trap .. "echo > %s/ready; %s 30 & wait"):format(root, root, sleep))
+    end)
+
+    it("is not a failure after a disconnect", function()
+      connect()
+      connections.unmount_host()
+      vim.wait(2000, function()
+        return vim.fn.filereadable(root .. "/stopped") == 1
+      end)
+      vim.wait(200)
+      assert.are.equal(1, vim.fn.filereadable(root .. "/stopped"))
+      assert.are.same({}, failures())
+    end)
+
+    it("is not a failure after connecting again", function()
+      connect()
+      vim.fn.delete(root .. "/ready")
+      connect()
+      assert.are.equal(1, vim.fn.filereadable(root .. "/stopped"))
+      assert.are.same({}, failures())
+    end)
+
+    it("is a failure when sshfs stops by itself", function()
+      add_command("sshfs", "echo Permission denied; exit 1")
+      connections.connect { Name = "box" }
+      vim.wait(2000, function()
+        return #failures() > 0
+      end)
+      assert.are.equal(1, #failures())
+      assert.is_truthy(failures()[1]:find("Permission denied", 1, true))
+    end)
+  end)
+
   describe("directory", function()
     local start
 

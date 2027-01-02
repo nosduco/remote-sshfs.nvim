@@ -4,10 +4,10 @@ local log = require "remote-sshfs.log"
 
 local M = {}
 
-M.sshfs_wrapper = function(data, callback)
+M.sshfs_wrapper = function(data, callback, is_stopped)
   local output = table.concat(data, "\n")
   log.line("sshfs", output)
-  if output == "" or string.match(output, "read:") then
+  if is_stopped or output == "" or string.match(output, "read:") then
     return
   end
   if string.match(output, "ssh_askpass") then

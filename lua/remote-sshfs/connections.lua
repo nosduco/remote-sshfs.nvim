@@ -16,6 +16,7 @@ local previous_device = nil
 local previous_dir = nil
 local mount_path = nil
 local attempt = 0
+local stopped_jobs = {}
 
 local M = {}
 
@@ -74,6 +75,11 @@ M.connect = function(host)
   end
 end
 
+local function stop_job()
+  stopped_jobs[sshfs_job_id] = true
+  vim.fn.jobstop(sshfs_job_id)
+end
+
 local function is_in_mount(dir)
   return dir == "" or dir == mount_path or vim.startswith(dir, mount_path .. "/")
 end
@@ -128,7 +134,7 @@ M.init_host = function(host, ask_pass)
   -- If already connected, disconnect
   if sshfs_job_id then
     -- Kill the SSHFS process
-    vim.fn.jobstop(sshfs_job_id)
+    stop_job()
     if not ask_pass then
       vim.fn.jobwait({ sshfs_job_id }, 2000)
     end
@@ -382,7 +388,7 @@ M.mount_host = function(host, mount_dir, ask_pass)
         handler.authenticated_handler(host, mount_dir)
       end
     end
-    local function on_output(_, data)
+    local function on_output(jid, data)
       handler.sshfs_wrapper(data, function(event)
         if event == "ask_pass" then
           skip_clean = true
@@ -390,7 +396,7 @@ M.mount_host = function(host, mount_dir, ask_pass)
         elseif event == "authenticated" then
           on_connected()
         end
-      end)
+      end, stopped_jobs[jid])
     end
     local id = vim.fn.jobstart(cmd, {
       on_stdout = on_output,
@@ -439,7 +445,7 @@ M.unmount_host = function()
   leave_mount()
   -- Stop the SSHFS job if running
   if sshfs_job_id then
-    vim.fn.jobstop(sshfs_job_id)
+    stop_job()
   end
   -- Ensure the mount is unmounted on disk
   if mount_point then
