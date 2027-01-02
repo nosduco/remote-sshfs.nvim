@@ -206,6 +206,17 @@ M.parse_host_from_command = function(command)
   return host
 end
 
+M.relative_path = function(root, path)
+  root = root:gsub("/+$", "")
+  path = vim.fn.simplify(vim.fn.fnamemodify(path, ":p")):gsub("/+$", "") .. "/"
+  local parent = vim.loop.fs_realpath(vim.fn.fnamemodify(root, ":h")) or ""
+  for _, base in ipairs { root .. "/", parent .. "/" .. vim.fn.fnamemodify(root, ":t") .. "/" } do
+    if vim.startswith(path, base) then
+      return path:sub(#base + 1, -2)
+    end
+  end
+end
+
 M.change_directory = function(path)
   -- Change the working directory of the Vim instance
   vim.fn.execute("cd " .. vim.fn.fnameescape(path))

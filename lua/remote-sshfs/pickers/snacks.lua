@@ -127,9 +127,9 @@ function M.find_files(opts)
 
   opts = opts or {}
   local mount_point = opts.mount_point or connections.get_current_mount_point()
-  local current_host = connections.get_current_host()
+  local host, directory = search.scope(connections.get_current_host(), mount_point, opts)
 
-  local find_command = search.find_files(current_host, opts)
+  local find_command = search.find_files(host, opts)
   if not find_command then
     vim.notify "Remote host does not support any available find commands (rg, fd, fdfind, where)."
     return
@@ -159,7 +159,7 @@ function M.find_files(opts)
           if filename:sub(1, 2) == "./" then
             filename = filename:sub(3)
           end
-          item.file = mount_point .. filename
+          item.file = directory .. filename
           item.text = filename
           return item
         end,
@@ -194,8 +194,8 @@ function M.live_grep(opts)
   end
 
   opts = opts or {}
-  local current_host = connections.get_current_host()
   local mount_point = opts.mount_point or connections.get_current_mount_point()
+  local host, directory = search.scope(connections.get_current_host(), mount_point, opts)
 
   Snacks.picker.pick(vim.tbl_deep_extend("force", {
     title = "Remote Live Grep",
@@ -206,7 +206,7 @@ function M.live_grep(opts)
         return function() end
       end
 
-      local command = search.live_grep(current_host, query, opts)
+      local command = search.live_grep(host, query, opts)
       local proc = require "snacks.picker.source.proc"
       return proc.proc({
         cmd = command[1],
@@ -229,7 +229,7 @@ function M.live_grep(opts)
             filename = filename:sub(3)
           end
 
-          item.file = mount_point .. filename
+          item.file = directory .. filename
           item.text = line
           item.pos = { tonumber(lnum), tonumber(col) - 1 }
           item.line = text

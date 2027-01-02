@@ -158,23 +158,19 @@ local function find_files(opts)
   end
 
   -- Setup
-  opts = opts or {}
+  opts = vim.tbl_extend("force", {}, opts or {})
   local mount_point = opts.mount_point or connections.get_current_mount_point()
-  local current_host = connections.get_current_host()
+  local host, directory = search.scope(connections.get_current_host(), mount_point, opts)
+  opts.cwd = directory:gsub("/$", "")
 
-  local find_command = search.find_files(current_host, opts)
+  local find_command = search.find_files(host, opts)
   if not find_command then
     vim.notify "Remote host does not support any available find commands (rg, fd, fdfind, where)."
     return
   end
 
-  if opts.cwd then
-    opts.cwd = vim.fn.expand(opts.cwd)
-  end
-
   opts.entry_maker = opts.entry_maker or make_entry.gen_from_file(opts)
 
-  local cwd = opts.cwd or vim.loop.cwd()
   pickers
     .new(opts, {
       prompt_title = "Remote Find Files",
@@ -182,7 +178,7 @@ local function find_files(opts)
       previewer = previewers.new_buffer_previewer {
         title = "Remote File Preview",
         dyn_title = function(_, entry)
-          return Path:new(from_entry.path(entry, false, false)):normalize(cwd)
+          return Path:new(from_entry.path(entry, false, false)):normalize(opts.cwd)
         end,
 
         get_buffer_by_name = function(_, entry)
@@ -190,7 +186,7 @@ local function find_files(opts)
         end,
 
         define_preview = function(self, entry, _)
-          entry.path = mount_point .. entry.filename
+          entry.path = directory .. entry.filename
           local p = from_entry.path(entry, true)
           if p == nil or p == "" then
             return
@@ -274,12 +270,12 @@ local function live_grep(opts)
   end
 
   -- Setup
-  opts = opts or {}
-  local current_host = connections.get_current_host()
+  opts = vim.tbl_extend("force", {}, opts or {})
   local mount_point = opts.mount_point or connections.get_current_mount_point()
+  local host, directory = search.scope(connections.get_current_host(), mount_point, opts)
+  opts.cwd = directory:gsub("/$", "")
   -- TODO: Handle if server does not have RIPGREP
 
-  opts.cwd = opts.cwd and vim.fn.expand(opts.cwd) or vim.loop.cwd()
   opts.__inverted, opts.__matches = opts_contain_invert(search.grep_options(opts))
 
   local live_grepper = finders.new_job(function(prompt)
@@ -287,7 +283,7 @@ local function live_grep(opts)
       return nil
     end
 
-    return search.live_grep(current_host, prompt, opts)
+    return search.live_grep(host, prompt, opts)
   end, opts.entry_maker or make_entry.gen_from_vimgrep(opts), opts.max_results, opts.cwd)
 
   local jump_to_line = function(self, bufnr, lnum)
@@ -316,7 +312,7 @@ local function live_grep(opts)
         end,
 
         define_preview = function(self, entry, _)
-          entry.path = mount_point .. entry.filename
+          entry.path = directory .. entry.filename
           log.line(vim.inspect(entry))
           local has_buftype = entry.bufnr and vim.api.nvim_buf_get_option(entry.bufnr, "buftype") ~= "" or false
           local p
