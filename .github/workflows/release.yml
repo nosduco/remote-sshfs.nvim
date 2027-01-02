@@ -4,6 +4,7 @@ on:
       - main
 
 permissions:
+  actions: write
   contents: write
   pull-requests: write
 
@@ -23,3 +24,10 @@ jobs:
         with:
           config-file: .github/release-please-config.json
           manifest-file: .github/.release-please-manifest.json
+      - name: Check the release pull request
+        if: steps.prepare.outputs.pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PULL_REQUEST: ${{ steps.prepare.outputs.pr }}
+        run: gh workflow run ci.yml --ref "$(jq -r .headBranchName <<< "$PULL_REQUEST")"
