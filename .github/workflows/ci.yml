@@ -6,29 +6,33 @@ on:
     branches:
       - main
   pull_request:
+    paths-ignore:
+      - CHANGELOG.md
+      - version.txt
+      - .github/.release-please-manifest.json
 
 jobs:
   check:
     name: Check
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: lunarmodules/luacheck@v0
+      - uses: actions/checkout@v7
+      - uses: lunarmodules/luacheck@v1
   fmt:
     name: Fmt
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: JohnnyMorganz/stylua-action@v2
+      - uses: actions/checkout@v7
+      - uses: JohnnyMorganz/stylua-action@v5
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           version: latest
           args: --color always --check lua/
   test:
     name: Test
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: rhysd/action-setup-vim@v1
         with:
           neovim: true
@@ -37,9 +41,9 @@ jobs:
           git clone https://github.com/nvim-lua/plenary.nvim ~/.local/share/nvim/site/pack/packer/start/plenary.nvim
       - name: Install Busted
         run: |
-          sudo apt-get update
-          sudo apt-get install -y luarocks
-          luarocks install busted --local
+          packages="luarocks lua5.1 liblua5.1-0-dev"
+          sudo apt-get install -y $packages || { sudo apt-get update && sudo apt-get install -y $packages; }
+          luarocks --lua-version 5.1 install busted --local
           echo "$HOME/.luarocks/bin" >> $GITHUB_PATH
           echo "LUA_PATH=\"$HOME/.luarocks/share/lua/5.1/?.lua;$HOME/.luarocks/share/lua/5.1/?/init.lua;$LUA_PATH\"" >> $GITHUB_ENV
           echo "LUA_CPATH=\"$HOME/.luarocks/lib/lua/5.1/?.so;$LUA_CPATH\"" >> $GITHUB_ENV
