@@ -93,8 +93,10 @@ M.setup_commands = function()
   -- Create commands to connect/edit/reload/disconnect/find_files/live_grep
   vim.api.nvim_create_user_command("RemoteSSHFSConnect", function(opts)
     if opts.args and opts.args ~= "" then
+      local connections = require "remote-sshfs.connections"
       local host = require("remote-sshfs.utils").parse_host_from_command(opts.args)
-      require("remote-sshfs.connections").connect(host)
+      local configured = connections.list_hosts()[host["Name"]] or {}
+      connections.connect(vim.tbl_extend("force", configured, host))
     else
       picker_action "connect"
     end
