@@ -1,8 +1,5 @@
 
-# 🌐 remote-sshfs.nvim [![Actions status](https://github.com/nosduco/remote-sshfs.nvim/workflows/CI/badge.svg)](https://github.com/nosduco/remote-sshfs.nvim/actions)
-
-🚧 **This plugin is currently being developed and may
-break or change frequently!** 🚧
+# 🌐 remote-sshfs.nvim [![Actions status](https://github.com/nosduco/remote-sshfs.nvim/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/nosduco/remote-sshfs.nvim/actions/workflows/ci.yml)
 
 Explore, edit, and develop on a remote machine via SSHFS with Neovim. `remote-sshfs.nvim` allows you to edit files on remote hosts via SSHFS as if they were local.
 
@@ -21,7 +18,10 @@ Explore, edit, and develop on a remote machine via SSHFS with Neovim. `remote-ss
 ### Neovim
 
 - Neovim >= 0.7.0 **(latest version recommended)**
-- [telescope.nvim](https://github.com/nvim-telescope/telescope.nvim): live grep, find files, and host selector/editor functionality
+- One of the following picker backends:
+  - [telescope.nvim](https://github.com/nvim-telescope/telescope.nvim)
+  - [snacks.nvim](https://github.com/folke/snacks.nvim) (picker module)
+  - [fzf-lua](https://github.com/ibhagwan/fzf-lua)
 - [plenary.nvim](https://github.com/nvim-lua/plenary.nvim): lua function library
 
 ### Local Machine
@@ -41,25 +41,36 @@ Explore, edit, and develop on a remote machine via SSHFS with Neovim. `remote-ss
 Install using your favorite package manager
 
 ```lua
-// Using lazy.nvim
+-- Using lazy.nvim (with telescope)
 return {
   "nosduco/remote-sshfs.nvim",
   dependencies = { "nvim-telescope/telescope.nvim", "nvim-lua/plenary.nvim" },
-  opts = {
-    -- Refer to the configuration section below
-    -- or leave empty for defaults
-  },
+  opts = {},
+}
+
+-- Using lazy.nvim (with snacks.nvim)
+return {
+  "nosduco/remote-sshfs.nvim",
+  dependencies = { "folke/snacks.nvim", "nvim-lua/plenary.nvim" },
+  opts = { ui = { picker = "snacks" } },
+}
+
+-- Using lazy.nvim (with fzf-lua)
+return {
+  "nosduco/remote-sshfs.nvim",
+  dependencies = { "ibhagwan/fzf-lua", "nvim-lua/plenary.nvim" },
+  opts = { ui = { picker = "fzf-lua" } },
 }
 ```
 
-Load the extension with telescope
+If using telescope, load the extension:
 
 ```lua
 require('telescope').load_extension 'remote-sshfs'
 ```
 
 *Try the command `:RemoteSSHFSConnect`
-  to see if `remote-sshfs.nvim` is installed and configured corrected*
+  to see if `remote-sshfs.nvim` is installed and configured correctly*
 
 ## ⚙️ Configuration
 
@@ -73,6 +84,7 @@ require('remote-sshfs').setup{
       "/etc/ssh/ssh_config",
       -- "/path/to/custom/ssh_config"
     },
+    ssh_known_hosts = vim.fn.expand "$HOME" .. "/.ssh/known_hosts",
     -- NOTE: Can define ssh_configs similarly to include all configs in a folder
     -- ssh_configs = vim.split(vim.fn.globpath(vim.fn.expand "$HOME" .. "/.ssh/configs", "*"), "\n")
     sshfs_args = { -- arguments to pass to the sshfs command
@@ -94,6 +106,7 @@ require('remote-sshfs').setup{
     on_edit = {}, -- not yet implemented
   },
   ui = {
+    picker = nil, -- picker backend: "telescope", "snacks", or "fzf-lua" (nil = auto-detect)
     select_prompts = false, -- not yet implemented
     confirm = {
       connect = true, -- prompt y/n when host is selected to connect to
@@ -127,13 +140,13 @@ require('remote-sshfs').setup{
 
 **`:RemoteSSHFSEdit`**: Use this command to open the ssh config picker to open and edit ssh configs
 
-**`:RemoteSSHFSFindFiles`**: Use this command to initiate a telescope find files window which operates completely remotely via SSH and will open buffers referencing to your local mount.
+**`:RemoteSSHFSFindFiles`**: Use this command to initiate a find files picker which operates completely remotely via SSH and will open buffers referencing to your local mount.
 
-**`:RemoteSSHFSLiveGrep`**: Use this command to initiate a telescope live grep window which operates completely remotely via SSH and will open buffers referencing to your local mount.
+**`:RemoteSSHFSLiveGrep`**: Use this command to initiate a live grep picker which operates completely remotely via SSH and will open buffers referencing to your local mount.
 
 ### Keybinds
 
-For conveninece, it is recommended to setup keymappings for these commands.
+For convenience, it is recommended to setup keymappings for these commands.
 
 Setup keymappings using Lua:
 
@@ -142,37 +155,74 @@ local api = require('remote-sshfs.api')
 vim.keymap.set('n', '<leader>rc', api.connect, {})
 vim.keymap.set('n', '<leader>rd', api.disconnect, {})
 vim.keymap.set('n', '<leader>re', api.edit, {})
+```
 
--- (optional) Override telescope find_files and live_grep to make dynamic based on if connected to host
-local builtin = require("telescope.builtin")
+Optionally, override find_files and live_grep to switch between local and remote automatically:
+
+```lua
 local connections = require("remote-sshfs.connections")
+
+-- Works with any picker backend (telescope, snacks, or fzf-lua)
 vim.keymap.set("n", "<leader>ff", function()
- if connections.is_connected() then
-  api.find_files()
- else
-  builtin.find_files()
- end
+  if connections.is_connected() then
+    api.find_files()
+  else
+    -- Replace with your preferred local picker call
+    vim.cmd("Telescope find_files") -- or Snacks.picker.files() or fzf-lua.files()
+  end
 end, {})
-vim.keymap.set("n", "<leader>fg", function()
- if connections.is_connected() then
-  api.live_grep()
- else
-  builtin.live_grep()
- end
-end, {})
+```
+
+Both pickers search the current working directory when it is inside the mount, and the whole mount otherwise. To search the whole mount from anywhere:
+
+```lua
+api.live_grep({ cwd = connections.get_current_mount_point() })
 ```
 
 ### Use Cases
 
 With this plugin you can:
 
-- Connect and mount a remote host via SSHFS using the `:RemoteSSHFSConnect` command. This command will trigger a picker to appear where you can select hosts that have been parsed from your SSH config files. Upon selecting a host, remote-sshfs will mount the host (by default at `~/.sshfs/<hostname>`) and change the current working directory to that folder. Additionally, by default, once vim closes the mount will be automatically unmounted and cleaned.
+- Connect and mount a remote host via SSHFS using the `:RemoteSSHFSConnect` command. This command will trigger a picker to appear where you can select hosts that have been parsed from your SSH config files. Upon selecting a host, remote-sshfs will mount the host (by default at `~/.sshfs/<hostname>`) and change the current working directory to that folder. Additionally, by default, once vim closes the mount will be automatically unmounted.
 - Disconnect from a remote host that you're current connected to using the `:RemoteSSHFSDisconnect` command
 - Select a SSH config to edit via a picker by using the `:RemoteSSHFSEdit` command
 - Utilize Telescope Find Files functionality completely remote via SSH by using the `:RemoteSSHFSFindFiles` command (<strong>Note: the remote server must have either [ripgrep](https://github.com/BurntSushi/ripgrep), [fd/fdfind](https://github.com/sharkdp/fd), or the where command</strong>)
 - Utilize Telescope Live Grep functionality completely remote via SSH by using the `:RemoteSSHFSLiveGrep` command (<strong>Note: the remote server must have [ripgrep](https://github.com/BurntSushi/ripgrep) installed</strong>)
 
 To learn more about SSH configs and how to write/style one you can read more [here](https://linuxize.com/post/using-the-ssh-config-file/)
+
+
+### Custom `Path` Option
+
+`Path` is **not** a valid OpenSSH option — adding it directly to `~/.ssh/config` will fail.  
+Instead, store it as a comment so SSH ignores it but the plugin can read it:
+
+```sshconfig
+Host my-alias
+    HostName example.com
+    User myuser
+    # Path=/home/myuser/projects
+```
+
+
+### 🔔 Callback
+
+You can manage callbacks on events like `on_connect_success` using the following methods:
+
+- `:add(fn)`: Add a callback function to the event.
+- `:set(fn)`: Replace all existing callbacks with a new function.
+- `:trigger(...)`: Manually invoke all registered callbacks with arguments.
+
+Example:
+
+```lua
+require("remote-sshfs").callback.on_connect_success:add(function(host, mount_dir)
+  vim.notify("Mounted " .. host["Name"] .. " at " .. mount_dir)
+end)
+```
+
+All added callbacks will be triggered when the event occurs.
+
 
 ## 🧩 Status-line integrations
 
@@ -325,6 +375,7 @@ Using the full config is quicker if plenary is already managed by your setup, bu
 - Password handling: When key-based authentication isn't used, you'll be prompted to enter a password/passphrase, which is piped to `sshfs -o password_stdin`. Ensure your SSH server allows password auth or use an SSH agent.
 - Default mount directory: By default, mounts go into `~/.sshfs/<host>/`. Override `mounts.base_dir` in your setup if you'd like a different location.
 - Key-based authentication: This plugin relies on your local SSH config and agent for auth. Make sure `ssh-agent` is running and your keys are loaded, or configure `IdentityFile` in your SSH config.
+- Known hosts management: If the target host is not already listed in `known_hosts`, the user will be prompted with its fingerprint and given the choice to trust and store it.
 
 ## 🌟 Credits
 
@@ -332,4 +383,4 @@ Using the full config is quicker if plenary is already managed by your setup, bu
 
 ## 📜 License
 
-remote-sshfs.nvim is released under the MIT license. please see the [LICENSE](https://giuthub.com/nosduco/remote-sshfs.nvim/blob/main/LICENSE) file for details.
+remote-sshfs.nvim is released under the MIT license. please see the [LICENSE](https://github.com/nosduco/remote-sshfs.nvim/blob/main/LICENSE) file for details.

@@ -85,4 +85,138 @@ describe('remote-sshfs.utils', function()
       assert.are.equal('single', res['single']['Name'])
     end)
   end)
+
+  describe('parse_hosts_from_configs like ssh', function()
+    local root
+
+    before_each(function()
+      root = vim.fn.tempname()
+      vim.fn.mkdir(root, 'p')
+    end)
+
+    after_each(function()
+      vim.fn.delete(root, 'rf')
+    end)
+
+    local function write(name, lines)
+      vim.fn.writefile(lines, root .. '/' .. name)
+      return root .. '/' .. name
+    end
+
+    local function parse(...)
+      return utils.parse_hosts_from_configs { ... }
+    end
+
+    local function names(hosts)
+      local result = vim.tbl_keys(hosts)
+      table.sort(result)
+      return result
+    end
+
+    it('accepts any case, an equals sign, quotes and comments', function()
+      local hosts = parse(write('config', {
+        'host lower',
+        '  hostname lower.example',
+        '  USER me',
+        'Host=equal',
+        '  HostName=equal.example',
+        '  Port = 2222',
+        'Host "quoted" # comment',
+        '  HostName "quoted.example"',
+      }))
+      assert.are.same({ 'equal', 'lower', 'quoted' }, names(hosts))
+      assert.are.same({ 'lower.example', 'me' }, { hosts.lower.HostName, hosts.lower.User })
+      assert.are.same({ 'equal.example', '2222' }, { hosts.equal.HostName, hosts.equal.Port })
+      assert.are.equal('quoted.example', hosts.quoted.HostName)
+    end)
+
+    it('does not list patterns', function()
+      local hosts = parse(write('config', { 'Host web-* db? !bad good', '  Port 2222', 'Host *', '  Port 2200' }))
+      assert.are.same({ 'good' }, names(hosts))
+      assert.are.equal('2222', hosts.good.Port)
+    end)
+
+    it('uses the first value of a setting', function()
+      local hosts = parse(write('config', {
+        'Host box',
+        '  HostName first.example',
+        '  HostName second.example',
+        'Host box',
+        '  HostName third.example',
+        '  Port 2222',
+      }))
+      assert.are.equal('first.example', hosts.box.HostName)
+      assert.are.equal('2222', hosts.box.Port)
+    end)
+
+    it('uses the first config that has a setting', function()
+      local first = write('first', { 'Host box', '  HostName first.example' })
+      local second = write('second', { 'Host box', '  HostName second.example', '  Port 2222', '  # Path=/srv' })
+      local hosts = parse(first, second)
+      assert.are.equal(first, hosts.box.Config)
+      assert.are.same({ 'first.example', '2222', '/srv' }, { hosts.box.HostName, hosts.box.Port, hosts.box.Path })
+    end)
+
+    it('does not apply a Match block to the host above it', function()
+      local hosts = parse(write('config', {
+        'Host box',
+        '  HostName box.example',
+        'Match host other',
+        '  Port 9999',
+        '  # Path=/other',
+      }))
+      assert.are.equal('box.example', hosts.box.HostName)
+      assert.are_not.equal('9999', hosts.box.Port)
+      assert.is_nil(hosts.box.Path)
+    end)
+
+    it('ignores spaces after the path', function()
+      local hosts = parse(write('config', { 'Host box', '  # Path=/srv/my app \t' }))
+      assert.are.equal('/srv/my app', hosts.box.Path)
+    end)
+
+    it('lists the hosts of included files', function()
+      vim.fn.mkdir(root .. '/conf.d')
+      write('conf.d/a', { 'Host a', '  HostName a.example', '  # Path=/a' })
+      write('conf.d/b', { 'Include ' .. root .. '/nested', 'Host b', '  HostName b.example' })
+      write('nested', { 'Host nested', '  HostName nested.example' })
+      local config = write('config', { 'Include ' .. root .. '/conf.d/* ' .. root .. '/missing', 'Host box' })
+      local hosts = parse(config)
+      assert.are.same({ 'a', 'b', 'box', 'nested' }, names(hosts))
+      assert.are.same({ 'a.example', '/a', config }, { hosts.a.HostName, hosts.a.Path, hosts.a.Config })
+      assert.are.equal('nested.example', hosts.nested.HostName)
+    end)
+
+    it('applies the settings of a file included by a host', function()
+      write('options', { 'HostName box.example' })
+      local hosts = parse(write('config', { 'Host box', '  Include ' .. root .. '/options', '  Port 2222' }))
+      assert.are.same({ 'box.example', '2222' }, { hosts.box.HostName, hosts.box.Port })
+    end)
+
+    it('looks for included files in the ssh folder of the user', function()
+      local home = vim.env.HOME
+      vim.fn.mkdir(root .. '/.ssh')
+      write('.ssh/work', { 'Host work', '  HostName work.example' })
+      vim.env.HOME = root
+      local ok, hosts = pcall(parse, write('config', { 'Include work' }))
+      vim.env.HOME = home
+      assert.is_true(ok)
+      assert.are.same({ 'work' }, names(hosts))
+      assert.are.equal('work.example', hosts.work.HostName)
+    end)
+
+    it('survives a file that includes itself', function()
+      local hosts = parse(write('config', { 'Host box', '  HostName box.example', 'Include ' .. root .. '/config' }))
+      assert.are.same({ 'box' }, names(hosts))
+      assert.are.equal('box.example', hosts.box.HostName)
+    end)
+
+    it('expands the host name', function()
+      if vim.fn.executable 'ssh' == 0 then
+        return
+      end
+      local hosts = parse(write('config', { 'Host web', '  HostName %h.example' }))
+      assert.are.equal('web.example', hosts.web.HostName)
+    end)
+  end)
 end)
