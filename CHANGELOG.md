@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.9.0](https://github.com/nosduco/remote-sshfs.nvim/compare/v0.8.5...v0.9.0) (2027-01-02)
+
+
+### Features
+
+* oil.nvim integration ([#46](https://github.com/nosduco/remote-sshfs.nvim/issues/46)) ([8885198](https://github.com/nosduco/remote-sshfs.nvim/commit/888519897fe6d232fea531e216da5ecbc91a0b03))
+* search the current directory inside the mount ([#108](https://github.com/nosduco/remote-sshfs.nvim/issues/108)) ([c8a510b](https://github.com/nosduco/remote-sshfs.nvim/commit/c8a510b1aac7d21a41e45eada865523d193910e5))
+* support windows through sshfs-win ([#111](https://github.com/nosduco/remote-sshfs.nvim/issues/111)) ([b2a8c6f](https://github.com/nosduco/remote-sshfs.nvim/commit/b2a8c6f1177e0fbf558c642e3940ab8832428b65))
+
+
+### Bug Fixes
+
+* wait for the mount before reporting a connection ([#110](https://github.com/nosduco/remote-sshfs.nvim/issues/110)) ([b0ddb1d](https://github.com/nosduco/remote-sshfs.nvim/commit/b0ddb1db08828d59e37fffd35419d3f5f59aa8e7))
+
+
+### CI/CD
+
+* mount a real server on linux, macos and windows ([#112](https://github.com/nosduco/remote-sshfs.nvim/issues/112)) ([173f259](https://github.com/nosduco/remote-sshfs.nvim/commit/173f25967f7333c05cba2de0fadf841f3189a0a1))
+
 ## [0.8.5](https://github.com/nosduco/remote-sshfs.nvim/compare/v0.8.4...v0.8.5) (2027-01-02)
 
 
