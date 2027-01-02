@@ -1,0 +1,72 @@
+---
+name: Platforms
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    paths-ignore:
+      - CHANGELOG.md
+      - version.txt
+      - .github/.release-please-manifest.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mount:
+    name: Mount (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+      - name: Install sshfs on Linux
+        if: runner.os == 'Linux'
+        run: |
+          packages="sshfs ripgrep openssh-server"
+          sudo apt-get install -y $packages || { sudo apt-get update && sudo apt-get install -y $packages; }
+      - name: Install sshfs on macOS
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+        run: |
+          brew tap macos-fuse-t/cask
+          brew trust macos-fuse-t/cask || true
+          brew install --cask fuse-t fuse-t-sshfs
+          brew install ripgrep
+      - name: Install sshfs on Windows
+        if: runner.os == 'Windows'
+        run: choco install -y --no-progress sshfs
+      - name: Run the integration tests
+        if: runner.os == 'macOS'
+        run: |
+          git clone --depth 1 https://github.com/nvim-lua/plenary.nvim ~/.local/share/nvim/site/pack/packer/start/plenary.nvim
+          nvim --headless \
+                -u NONE \
+                -i NONE \
+                -c 'set rtp+=.' \
+                -c 'packadd plenary.nvim' \
+                -c 'lua require("plenary.test_harness").test_directory("tests/integration")' \
+                -c 'qa!'
+      - name: Mount a folder of a real server
+        run: |
+          repository=$PWD
+          export LIVE_ROOT=$RUNNER_TEMP/live
+          if [ "$RUNNER_OS" = Windows ]; then
+            repository=$(cygpath -m "$repository")
+            LIVE_ROOT=$(cygpath -m "$LIVE_ROOT")
+          fi
+          tests/live/server.sh "$LIVE_ROOT"
+          nvim --headless -u NONE -i NONE --cmd "set rtp^=$repository" -l tests/live/mount.lua
