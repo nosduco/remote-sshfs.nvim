@@ -82,6 +82,7 @@ local function stop_job()
 end
 
 local function is_in_mount(dir)
+  dir = utils.normalize(dir)
   return dir == "" or dir == mount_path or vim.startswith(dir, mount_path .. "/")
 end
 
@@ -143,7 +144,7 @@ M.init_host = function(host, ask_pass)
 
   -- Create/confirm mount directory
   local remote_host = host["Name"]
-  local mount_dir = config.mounts.base_dir .. remote_host
+  local mount_dir = utils.normalize(config.mounts.base_dir .. remote_host)
 
   if not ask_pass then
     if mount_point == mount_dir .. "/" and not unmount_background(mount_dir) then
@@ -153,7 +154,7 @@ M.init_host = function(host, ask_pass)
       local stat = vim.loop.fs_stat(mount_dir)
       previous_device = stat and stat.dev
       previous_dir = vim.fn.getcwd()
-      mount_path = vim.loop.fs_realpath(mount_dir)
+      mount_path = utils.normalize(vim.loop.fs_realpath(mount_dir) or mount_dir)
       M.mount_host(host, mount_dir, ask_pass)
     end)
   else
@@ -183,7 +184,7 @@ local function run(command, callback)
     end,
     on_exit = function(_, code)
       if vim.v.exiting == vim.NIL then
-        callback(output, code)
+        callback((output:gsub("\r", "")), code)
       end
     end,
   })
@@ -239,7 +240,8 @@ end
 
 M.mount_host = function(host, mount_dir, ask_pass)
   -- Ensure sshfs is available
-  if vim.fn.executable "sshfs" == 0 then
+  local sshfs = utils.find_sshfs()
+  if not sshfs then
     vim.api.nvim_err_writeln "[remote-sshfs] 'sshfs' not found. Please install sshfs to use remote-sshfs."
     return
   end
@@ -248,7 +250,10 @@ M.mount_host = function(host, mount_dir, ask_pass)
   local target_host = host["Name"] or host["HostName"]
 
   -- Build SSHFS command as argument list to avoid shell quoting issues
-  local cmd = { "sshfs" }
+  local cmd = { sshfs }
+  if utils.is_windows then
+    vim.list_extend(cmd, { "-o", "idmap=user,uid=-1,gid=-1,umask=000,create_umask=000" })
+  end
   -- Verbose logging
   table.insert(cmd, "-o")
   table.insert(cmd, "LOGLEVEL=VERBOSE")
@@ -410,6 +415,7 @@ M.mount_host = function(host, mount_dir, ask_pass)
       end, stopped_jobs[jid])
     end
     local id = vim.fn.jobstart(cmd, {
+      env = utils.is_windows and { PATH = vim.fn.fnamemodify(sshfs, ":h") .. ";" .. vim.env.PATH } or nil,
       on_stdout = on_output,
       on_stderr = on_output,
       on_exit = function(jid, code, data)

@@ -27,6 +27,9 @@ Explore, edit, and develop on a remote machine via SSHFS with Neovim. `remote-ss
 ### Local Machine
 
 - [sshfs](https://github.com/libfuse/sshfs): for mounting the remote filesystem
+  - Linux: install `sshfs` with your package manager
+  - macOS: install [macFUSE](https://macfuse.github.io) or [FUSE-T](https://www.fuse-t.org) together with its `sshfs` package
+  - Windows: install [SSHFS-Win](https://github.com/winfsp/sshfs-win) (`winget install SSHFS-Win.SSHFS-Win`) and keep `mounts.unmount_on_exit` enabled
 - Check health: run `:checkhealth remote-sshfs` in Neovim to verify that `sshfs` and unmount tools are installed
 - [ssh](https://en.wikipedia.org/wiki/Secure_Shell): for secure shell connections to remote hosts
 
