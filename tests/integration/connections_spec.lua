@@ -358,6 +358,69 @@ describe("connections mount", function()
       connect()
       assert.are.same({ "box ssh-ed25519 KEY" }, known_hosts())
     end)
+
+    describe("of a slow host", function()
+      local function answer_scan(name)
+        vim.fn.writefile({}, root .. "/answer-" .. name)
+      end
+
+      before_each(function()
+        local wait = "i=0; while [ ! -f %s/answer-$1 ] && [ $i -lt 30 ]; do %s 0.1; i=$((i+1)); done"
+        add_command("ssh-keyscan", (wait .. "; [ $i -lt 30 ] && echo $1 ssh-ed25519 KEY"):format(root, sleep))
+      end)
+
+      it("does not block the editor", function()
+        connections.connect { Name = "box" }
+        answer_scan "box"
+        vim.wait(2000, connections.is_connected)
+        assert.are.same({ "box ssh-ed25519 KEY" }, known_hosts())
+        assert.is_true(connections.is_connected())
+      end)
+
+      it("is not read while the editor quits", function()
+        local plugin = vim.api.nvim_get_runtime_file("lua/remote-sshfs/init.lua", false)[1]
+        local script = ([[
+          vim.opt.rtp:prepend %q
+          require("remote-sshfs").setup {
+            connections = { ssh_configs = {}, ssh_known_hosts = %q, sshfs_args = {} },
+            mounts = { base_dir = %q },
+            ui = { confirm = { connect = false } },
+          }
+          require("remote-sshfs.connections").connect { Name = "box" }
+          vim.cmd "qa!"
+        ]]):format(vim.fn.fnamemodify(plugin, ":p:h:h:h"), root .. "/known_hosts", root .. "/mnt/")
+        vim.fn.writefile(vim.split(script, "\n"), root .. "/quit.lua")
+        add_command("ssh", ("echo > %s/asked; exec %s 1"):format(root, sleep))
+        add_command("ssh-keyscan", ("echo > %s/scanned"):format(root))
+        local command = { vim.v.progpath, "--headless", "-u", "NONE", "-i", "NONE", "-c" }
+        local output = vim.fn.system(vim.list_extend(command, { "luafile " .. root .. "/quit.lua" }))
+        assert.are.equal(0, vim.v.shell_error, output)
+        assert.is_truthy(output:find("Reading the host key", 1, true))
+        assert.are.equal(0, vim.fn.filereadable(root .. "/scanned"))
+      end)
+
+      it("is ignored after a disconnect", function()
+        connections.connect { Name = "box" }
+        connections.unmount_host()
+        answer_scan "box"
+        vim.wait(600, connections.is_connected)
+        assert.are.same({}, known_hosts())
+        assert.is_false(connections.is_connected())
+      end)
+
+      it("is ignored after connecting to another host", function()
+        connections.connect { Name = "box" }
+        connections.connect { Name = "other" }
+        answer_scan "other"
+        vim.wait(2000, connections.is_connected)
+        answer_scan "box"
+        vim.wait(600, function()
+          return #known_hosts() > 1
+        end)
+        assert.are.same({ "other ssh-ed25519 KEY" }, known_hosts())
+        assert.are.equal("other", connections.get_current_host().Name)
+      end)
+    end)
   end)
 
   describe("command", function()
