@@ -161,8 +161,9 @@ function M.live_grep(opts)
   local mount_point = opts.mount_point or connections.get_current_mount_point()
 
   fzf_lua.fzf_live(
-    function(query)
-      if not query or query == "" then
+    function(input)
+      local query = type(input) == "table" and input[1] or input
+      if type(query) ~= "string" or query == "" then
         return "true"
       end
       return search.to_shell(search.live_grep(current_host, query, opts, "always"))
