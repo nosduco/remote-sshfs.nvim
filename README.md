@@ -290,6 +290,19 @@ and vanishes as soon as you disconnect.
 
 </details>
 
+### File browser integrations
+
+<details>
+<summary><b>Oil.nvim</b></summary>
+
+Show the connected host in the winbar of every [oil.nvim](https://github.com/stevearc/oil.nvim) window that is browsing the mount (Neovim 0.8 or newer):
+
+```lua
+require("remote-sshfs.filebrowser.oil").attach_winbar({ hl = "DiagnosticHint" })
+```
+
+</details>
+
 ## 🤝 Contributing
 
 If you find a bug or have a suggestion for how to improve remote-sshfs.nvim or additional functionality, please feel free to submit an issue or a pull request. We welcome contributions from the community and are committed to making remote-sshfs.nvim as useful as possible for everyone who uses it.
