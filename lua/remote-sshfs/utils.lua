@@ -63,53 +63,95 @@ M.wait_for_mount = function(mount_dir, previous_device, is_pending, callback)
   check()
 end
 
-M.parse_hosts_from_configs = function(ssh_configs)
-  local hosts = {}
-  local current_hosts = {}
+local setting_names = { hostname = "HostName", identityfile = "IdentityFile", port = "Port", user = "User" }
 
-  -- Iterate through all ssh config files in config
-  for _, path in ipairs(ssh_configs) do
-    -- Open the SSH config file
-    local current_config = vim.fn.expand(path)
-    if vim.fn.filereadable(current_config) == 1 then
-      for line in io.lines(current_config) do
-        -- Check for our custom Path comment
-        local path_value = line:match "^%s*#%s*Path=(.+)$"
-        if path_value and #current_hosts > 0 then
-          for _, host in ipairs(current_hosts) do
-            hosts[host]["Path"] = path_value
-          end
+local function split_arguments(value)
+  local arguments = {}
+  value = value:match "^%s*(.-)%s*$"
+  while value ~= "" and value:sub(1, 1) ~= "#" do
+    local argument, rest = value:match '^"([^"]*)"%s*(.*)$'
+    if not argument then
+      argument, rest = value:match "^(%S+)%s*(.*)$"
+    end
+    table.insert(arguments, argument)
+    value = rest
+  end
+  return arguments
+end
+
+local function find_included_files(value, is_system_config)
+  local files = {}
+  for _, pattern in ipairs(split_arguments(value)) do
+    if not pattern:match "^[/~]" then
+      pattern = (is_system_config and "/etc/ssh/" or "~/.ssh/") .. pattern
+    end
+    vim.list_extend(files, vim.fn.glob(vim.fn.escape(pattern, "`"), true, true))
+  end
+  return files
+end
+
+local function parse_config(hosts, config, path, current_hosts, depth)
+  if depth > 16 or vim.fn.filereadable(path) == 0 then
+    return
+  end
+  for line in io.lines(path) do
+    -- Check for our custom Path comment
+    local path_value = line:match "^%s*#%s*Path=(.-)%s*$"
+    if path_value and path_value ~= "" then
+      for _, host in ipairs(current_hosts) do
+        hosts[host]["Path"] = path_value
+      end
+    end
+    local key, value = line:match "^%s*(%w+)%s*=?%s*(.-)%s*$"
+    local keyword = key and key:lower()
+    if keyword == "host" then
+      current_hosts = {}
+      for _, name in ipairs(split_arguments(value)) do
+        if not name:find "[*?!]" then
+          table.insert(current_hosts, name)
+          hosts[name] = hosts[name] or { ["Config"] = config, ["Name"] = name }
         end
-        -- Ignore comments and empty lines
-        if line:sub(1, 1) ~= "#" and line:match "%S" then
-          -- Check if the line is a Host entry
-          local host_names = line:match "^%s*Host%s+(.+)$"
-          if host_names then
-            current_hosts = {}
-            for host_name in host_names:gmatch "%S+" do
-              table.insert(current_hosts, host_name)
-              hosts[host_name] = { ["Config"] = path, ["Name"] = host_name }
-            end
-          else
-            -- If the line is not a Host entry, but there are current hosts, add the line to their attributes
-            if #current_hosts > 0 then
-              local key, value = line:match "^%s*(%S+)%s+(.-)%s*$"
-              if key and value then
-                for _, host in ipairs(current_hosts) do
-                  hosts[host][key] = value
-                end
-              end
-            end
-          end
+      end
+    elseif keyword == "match" then
+      current_hosts = {}
+    elseif keyword == "include" then
+      for _, file in ipairs(find_included_files(value, vim.startswith(config, "/etc/ssh/"))) do
+        parse_config(hosts, config, file, current_hosts, depth + 1)
+      end
+    elseif keyword and value ~= "" then
+      local name = setting_names[keyword]
+      for _, host in ipairs(current_hosts) do
+        if hosts[host][name or key] == nil then
+          hosts[host][name or key] = name and split_arguments(value)[1] or value
         end
       end
     end
+  end
+end
+
+M.parse_hosts_from_configs = function(ssh_configs)
+  local hosts = {}
+
+  -- Iterate through all ssh config files in config
+  for _, path in ipairs(ssh_configs) do
+    parse_config(hosts, path, vim.fn.expand(path), {}, 0)
   end
   -- Resolve configured hostnames via `ssh -G` to honor Include/Match/HostName
   -- directives. We purposely restrict the lookup to the *same* config file that
   -- originally declared the host so that values coming from the user's global
   -- SSH configuration do not overwrite attributes we already parsed.
   if vim.fn.executable "ssh" == 1 then
+    local has_account, account = pcall(vim.loop.os_get_passwd)
+    local function is_configured(key, value, alias)
+      if key == "hostname" then
+        return value:lower() ~= alias:lower()
+      elseif key == "port" then
+        return value ~= "22"
+      elseif key == "user" then
+        return has_account and value ~= account.username
+      end
+      return false
+    end
     for alias, host in pairs(hosts) do
       local ssh_cmd = { "ssh" }
 
@@ -128,14 +170,9 @@ M.parse_hosts_from_configs = function(ssh_configs)
           local key, value = line:match "^%s*(%S+)%s+(.*)$"
           if key and value then
             local k = key:lower()
-            if k == "hostname" and host["HostName"] == nil then
-              host["HostName"] = value
-            elseif k == "user" and host["User"] == nil then
-              host["User"] = value
-            elseif k == "port" and host["Port"] == nil then
-              host["Port"] = value
-            elseif k == "identityfile" and host["IdentityFile"] == nil then
-              host["IdentityFile"] = value
+            local name = setting_names[k]
+            if name and (host[name] == nil or is_configured(k, value, alias)) then
+              host[name] = value
             end
           end
         end
