@@ -11,15 +11,18 @@ M.raw = function(type, format, ...)
   local line = string.format(format, ...)
   local file = io.open(M.path, "a")
   if file then
-    io.output(file)
-    io.write(line)
-    io.close(file)
+    file:write(line)
+    file:close()
   end
 end
 
 M.line = function(type, format, ...)
   if M.enabled(type) then
-    M.raw(type, string.format("[%s] [%s] %s\n", os.date "%Y-%m-%d %H:%M:%S", type, (format or "???")), ...)
+    local message = format or "???"
+    if select("#", ...) > 0 then
+      message = string.format(message, ...)
+    end
+    M.raw(type, "[%s] [%s] %s\n", os.date "%Y-%m-%d %H:%M:%S", type, message)
   end
 end
 
