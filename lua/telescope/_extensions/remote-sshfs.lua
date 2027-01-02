@@ -59,9 +59,13 @@ local function connect(_)
       sorter = sorters.get_fzy_sorter(),
       attach_mappings = function(prompt_bufnr, _)
         actions.select_default:replace(function()
+          local selection = state.get_selected_entry()
+          if not selection then
+            return
+          end
+
           actions.close(prompt_bufnr)
 
-          local selection = state.get_selected_entry()
           local host = hosts[selection[1]]
 
           connections.connect(host)
