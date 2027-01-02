@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.8.3](https://github.com/nosduco/remote-sshfs.nvim/compare/v0.8.2...v0.8.3) (2027-01-02)
+
+
+### Bug Fixes
+
+* accept the live grep query as a list in fzf-lua ([#91](https://github.com/nosduco/remote-sshfs.nvim/issues/91)) ([410592f](https://github.com/nosduco/remote-sshfs.nvim/commit/410592fde36eb023f63bad8d4185563ec234dc42))
+* apply the same search options in every picker ([#85](https://github.com/nosduco/remote-sshfs.nvim/issues/85)) ([b580df5](https://github.com/nosduco/remote-sshfs.nvim/commit/b580df5965099e7b8dd3273244545084c1ac7115))
+* keep the telescope picker open when no host matches ([#86](https://github.com/nosduco/remote-sshfs.nvim/issues/86)) ([7b7a1b4](https://github.com/nosduco/remote-sshfs.nvim/commit/7b7a1b4c42b9b390e476f18f7f9035ac946f1b7d))
+* quote the search text sent to the remote host ([#88](https://github.com/nosduco/remote-sshfs.nvim/issues/88)) ([5bf7200](https://github.com/nosduco/remote-sshfs.nvim/commit/5bf72008e91b8a090eff8e72c8049971dc6ccab1))
+* search the mounted folder instead of the remote home ([#90](https://github.com/nosduco/remote-sshfs.nvim/issues/90)) ([07d6512](https://github.com/nosduco/remote-sshfs.nvim/commit/07d651271c064113104440a7838c24aa9dea5a9b))
+* use the ssh config of a host typed in RemoteSSHFSConnect ([#87](https://github.com/nosduco/remote-sshfs.nvim/issues/87)) ([0c4d9e9](https://github.com/nosduco/remote-sshfs.nvim/commit/0c4d9e9e7872e0d19bc80b21c231885441a6e3e7))
+
 ## [0.8.2](https://github.com/nosduco/remote-sshfs.nvim/compare/v0.8.1...v0.8.2) (2027-01-01)
 
 
