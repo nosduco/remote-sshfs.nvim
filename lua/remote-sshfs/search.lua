@@ -79,6 +79,11 @@ local function add_file_options(args, command, opts)
   return args
 end
 
+local function search_ssh(host, command)
+  local path = host["Path"]
+  return ssh(host, path and "cd " .. quote(path) .. " && " .. command or command)
+end
+
 M.to_shell = function(args)
   return table.concat(vim.tbl_map(quote, args), " ")
 end
@@ -100,9 +105,9 @@ M.find_files = function(host, opts)
     return nil
   end
   if args[1] == "where" then
-    return ssh(host, table.concat(args, " "))
+    return search_ssh(host, table.concat(args, " "))
   end
-  return ssh(host, M.to_shell(add_file_options(args, args[1], opts)))
+  return search_ssh(host, M.to_shell(add_file_options(args, args[1], opts)))
 end
 
 M.grep_options = function(opts)
@@ -127,7 +132,7 @@ M.live_grep = function(host, query, opts, color)
   vim.list_extend(args, M.grep_options(opts))
   vim.list_extend(args, { "--", query })
   local search_dirs = opts.search_dirs or {}
-  return ssh(host, M.to_shell(vim.list_extend(args, #search_dirs > 0 and search_dirs or { "." })))
+  return search_ssh(host, M.to_shell(vim.list_extend(args, #search_dirs > 0 and search_dirs or { "." })))
 end
 
 return M

@@ -113,4 +113,19 @@ describe("remote search", function()
     add_command("where", "exit 0")
     assert.are.equal("where /r . *", search.find_files(host, {})[4])
   end)
+
+  it("searches the mounted folder when the host has a path", function()
+    for _, path in ipairs { "projects", root .. "/home/my projects", "it's" } do
+      vim.fn.mkdir(vim.startswith(path, "/") and path or root .. "/home/" .. path, "p")
+      local mounted = { Name = "box", Path = path }
+      local expected = "rg in " .. vim.fn.fnamemodify(path, ":t")
+      assert.are.equal(expected, run(search.find_files(mounted, {}))[1])
+      assert.are.equal(expected, run(search.live_grep(mounted, "needle", {}))[1])
+    end
+  end)
+
+  it("does not search elsewhere when the mounted folder is missing", function()
+    vim.fn.system(search.find_files({ Name = "box", Path = "gone" }, {}))
+    assert.are_not.equal(0, vim.v.shell_error)
+  end)
 end)
