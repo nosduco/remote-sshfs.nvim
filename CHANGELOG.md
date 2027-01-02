@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.8.4](https://github.com/nosduco/remote-sshfs.nvim/compare/v0.8.3...v0.8.4) (2027-01-02)
+
+
+### Bug Fixes
+
+* do not report a failed connection after a disconnect ([#98](https://github.com/nosduco/remote-sshfs.nvim/issues/98)) ([60937ae](https://github.com/nosduco/remote-sshfs.nvim/commit/60937aeb4caa99b14ffa8653225bca5115469180))
+* log output that contains a percent sign ([#94](https://github.com/nosduco/remote-sshfs.nvim/issues/94)) ([fbb37b5](https://github.com/nosduco/remote-sshfs.nvim/commit/fbb37b5f65a4e8a3dce4e7197a9ecf67b6a7bd9d))
+* read ssh configs the way ssh does ([#95](https://github.com/nosduco/remote-sshfs.nvim/issues/95)) ([f3b93bf](https://github.com/nosduco/remote-sshfs.nvim/commit/f3b93bff5c2c690602534c64801e700ec2d9f4b2))
+* read the host key without blocking the editor ([#92](https://github.com/nosduco/remote-sshfs.nvim/issues/92)) ([560cc1f](https://github.com/nosduco/remote-sshfs.nvim/commit/560cc1f8d8196e2a126b570717770dec58350bc8))
+* remove the mount folder on disconnect when clean_mount_folders is set ([#99](https://github.com/nosduco/remote-sshfs.nvim/issues/99)) ([10b65c7](https://github.com/nosduco/remote-sshfs.nvim/commit/10b65c7067e910436701205532a80fe07f1321ef))
+* report a connection only once the host is mounted ([#100](https://github.com/nosduco/remote-sshfs.nvim/issues/100)) ([24affa5](https://github.com/nosduco/remote-sshfs.nvim/commit/24affa5340609dd59f2ea983084b9852f54533d6))
+* search with the user and port of the connection ([#93](https://github.com/nosduco/remote-sshfs.nvim/issues/93)) ([e34716d](https://github.com/nosduco/remote-sshfs.nvim/commit/e34716d29e752f063223e44dad83c4b21c634e12))
+
 ## [0.8.3](https://github.com/nosduco/remote-sshfs.nvim/compare/v0.8.2...v0.8.3) (2027-01-02)
 
 
