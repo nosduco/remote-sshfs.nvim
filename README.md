@@ -1,5 +1,5 @@
 
-# 🌐 remote-sshfs.nvim [![Actions status](https://github.com/nosduco/remote-sshfs.nvim/workflows/CI/badge.svg)](https://github.com/nosduco/remote-sshfs.nvim/actions)
+# 🌐 remote-sshfs.nvim [![Actions status](https://github.com/nosduco/remote-sshfs.nvim/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/nosduco/remote-sshfs.nvim/actions/workflows/ci.yml)
 
 Explore, edit, and develop on a remote machine via SSHFS with Neovim. `remote-sshfs.nvim` allows you to edit files on remote hosts via SSHFS as if they were local.
 
