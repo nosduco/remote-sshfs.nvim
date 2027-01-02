@@ -15,6 +15,7 @@ local current_host = nil
 local previous_device = nil
 local previous_dir = nil
 local mount_path = nil
+local attempt = 0
 
 local M = {}
 
@@ -122,6 +123,7 @@ local function unmount_background(target)
 end
 
 M.init_host = function(host, ask_pass)
+  attempt = attempt + 1
   leave_mount()
   -- If already connected, disconnect
   if sshfs_job_id then
@@ -165,12 +167,22 @@ local function ssh_command(host, options)
   return command
 end
 
-local function is_proxied(host)
-  local settings = "\n" .. vim.fn.system(ssh_command(host, { "-G" }))
-  return settings:find "\nproxyjump " ~= nil or settings:find "\nproxycommand " ~= nil
+local function run(command, callback)
+  local output = ""
+  vim.fn.jobstart(command, {
+    stdout_buffered = true,
+    on_stdout = function(_, data)
+      output = table.concat(data, "\n")
+    end,
+    on_exit = function(_, code)
+      if vim.v.exiting == vim.NIL then
+        callback(output, code)
+      end
+    end,
+  })
 end
 
-local function scan_through_proxy(host)
+local function scan_through_proxy(host, callback)
   local known_hosts = vim.fn.tempname()
   local command = ssh_command(host, {
     "-o",
@@ -189,26 +201,33 @@ local function scan_through_proxy(host)
     "UserKnownHostsFile=" .. known_hosts,
   })
   table.insert(command, "exit")
-  vim.fn.system(command)
-  if vim.fn.filereadable(known_hosts) == 0 then
-    return ""
-  end
-  local keys = table.concat(vim.fn.readfile(known_hosts), "\n")
-  vim.fn.delete(known_hosts)
-  return keys
+  run(command, function()
+    if vim.fn.filereadable(known_hosts) == 0 then
+      callback ""
+      return
+    end
+    local keys = table.concat(vim.fn.readfile(known_hosts), "\n")
+    vim.fn.delete(known_hosts)
+    callback(keys)
+  end)
 end
 
-local function scan_host_keys(host, hostname)
-  if is_proxied(host) then
-    return scan_through_proxy(host)
-  end
-  local command = { "ssh-keyscan" }
-  if host["Port"] then
-    vim.list_extend(command, { "-p", host["Port"] })
-  end
-  table.insert(command, hostname)
-  local keys = vim.fn.system(command)
-  return vim.v.shell_error == 0 and keys or ""
+local function scan_host_keys(host, hostname, callback)
+  run(ssh_command(host, { "-G" }), function(output)
+    local settings = "\n" .. output
+    if settings:find "\nproxyjump " or settings:find "\nproxycommand " then
+      scan_through_proxy(host, callback)
+      return
+    end
+    local command = { "ssh-keyscan" }
+    if host["Port"] then
+      vim.list_extend(command, { "-p", host["Port"] })
+    end
+    table.insert(command, hostname)
+    run(command, function(keys, code)
+      callback(code == 0 and keys or "")
+    end)
+  end)
 end
 
 M.mount_host = function(host, mount_dir, ask_pass)
@@ -256,6 +275,8 @@ M.mount_host = function(host, mount_dir, ask_pass)
   -- Mount point
   table.insert(cmd, mount_dir)
 
+  local current_attempt = attempt
+
   local function ensure_ssh_host_key(callback)
     assert(ssh_known_hosts, "ssh_known_hosts is required")
 
@@ -275,71 +296,76 @@ M.mount_host = function(host, mount_dir, ask_pass)
     end
 
     -- Get all available key types from the host
-    local scan_result = scan_host_keys(host, hostname)
-    if scan_result == "" then
-      vim.notify("Could not retrieve host keys for " .. hostname, vim.log.levels.ERROR)
-      return
-    end
-
-    -- Parse the first non-comment, non-empty key line to get its fingerprint.
-    -- ssh-keyscan emits "# host:port SSH-version" banner lines to stdout,
-    -- so we skip them rather than feeding them to ssh-keygen -lf.
-    local first_key_line
-    for _, line in ipairs(vim.split(scan_result, "\n")) do
-      if line ~= "" and line:sub(1, 1) ~= "#" then
-        first_key_line = line
-        break
+    vim.notify("Reading the host key of " .. hostname .. "...")
+    scan_host_keys(host, hostname, function(scan_result)
+      if attempt ~= current_attempt then
+        return
       end
-    end
-    if not first_key_line then
-      vim.notify("No valid host keys found for " .. hostname, vim.log.levels.ERROR)
-      return
-    end
+      if scan_result == "" then
+        vim.notify("Could not retrieve host keys for " .. hostname, vim.log.levels.ERROR)
+        return
+      end
 
-    -- Create temporary file to get fingerprint
-    local temp_file = vim.fn.tempname()
-    local temp_handle = io.open(temp_file, "w")
-    if not temp_handle then
-      vim.notify("Could not create temporary file for fingerprint verification", vim.log.levels.ERROR)
-      return
-    end
-    temp_handle:write(first_key_line .. "\n")
-    temp_handle:close()
-
-    local fingerprint = vim.fn.system { "ssh-keygen", "-lf", temp_file }
-    vim.fn.delete(temp_file)
-
-    if vim.v.shell_error ~= 0 or fingerprint == "" then
-      vim.notify("Could not parse fingerprint for " .. hostname, vim.log.levels.ERROR)
-      return
-    end
-    fingerprint = fingerprint:gsub("\n", "")
-
-    local prompt = string.format(
-      "The authenticity of host '%s' can't be established.\n%s\nAdd this host key to %s? (y/n)",
-      hostname,
-      fingerprint,
-      ssh_known_hosts
-    )
-    vim.schedule(function()
-      ui.prompt_yes_no(prompt, function(item_short)
-        ui.clear_prompt()
-        if item_short == "y" then
-          local file_handle = io.open(ssh_known_hosts, "a")
-          if file_handle then
-            file_handle:write(scan_result)
-            if not scan_result:match "\n$" then
-              file_handle:write "\n"
-            end
-            file_handle:close()
-            vim.notify("Host key added for " .. hostname, vim.log.levels.INFO)
-            callback()
-          else
-            vim.notify("Failed to write to " .. ssh_known_hosts, vim.log.levels.ERROR)
-          end
-        else
-          vim.notify("Aborted adding host key for " .. hostname, vim.log.levels.WARN)
+      -- Parse the first non-comment, non-empty key line to get its fingerprint.
+      -- ssh-keyscan emits "# host:port SSH-version" banner lines to stdout,
+      -- so we skip them rather than feeding them to ssh-keygen -lf.
+      local first_key_line
+      for _, line in ipairs(vim.split(scan_result, "\n")) do
+        if line ~= "" and line:sub(1, 1) ~= "#" then
+          first_key_line = line
+          break
         end
+      end
+      if not first_key_line then
+        vim.notify("No valid host keys found for " .. hostname, vim.log.levels.ERROR)
+        return
+      end
+
+      -- Create temporary file to get fingerprint
+      local temp_file = vim.fn.tempname()
+      local temp_handle = io.open(temp_file, "w")
+      if not temp_handle then
+        vim.notify("Could not create temporary file for fingerprint verification", vim.log.levels.ERROR)
+        return
+      end
+      temp_handle:write(first_key_line .. "\n")
+      temp_handle:close()
+
+      local fingerprint = vim.fn.system { "ssh-keygen", "-lf", temp_file }
+      vim.fn.delete(temp_file)
+
+      if vim.v.shell_error ~= 0 or fingerprint == "" then
+        vim.notify("Could not parse fingerprint for " .. hostname, vim.log.levels.ERROR)
+        return
+      end
+      fingerprint = fingerprint:gsub("\n", "")
+
+      local prompt = string.format(
+        "The authenticity of host '%s' can't be established.\n%s\nAdd this host key to %s? (y/n)",
+        hostname,
+        fingerprint,
+        ssh_known_hosts
+      )
+      vim.schedule(function()
+        ui.prompt_yes_no(prompt, function(item_short)
+          ui.clear_prompt()
+          if item_short == "y" then
+            local file_handle = io.open(ssh_known_hosts, "a")
+            if file_handle then
+              file_handle:write(scan_result)
+              if not scan_result:match "\n$" then
+                file_handle:write "\n"
+              end
+              file_handle:close()
+              vim.notify("Host key added for " .. hostname, vim.log.levels.INFO)
+              callback()
+            else
+              vim.notify("Failed to write to " .. ssh_known_hosts, vim.log.levels.ERROR)
+            end
+          else
+            vim.notify("Aborted adding host key for " .. hostname, vim.log.levels.WARN)
+          end
+        end)
       end)
     end)
   end
@@ -402,11 +428,14 @@ M.mount_host = function(host, mount_dir, ask_pass)
     end
   end
   ensure_ssh_host_key(function()
-    start_job()
+    if attempt == current_attempt then
+      start_job()
+    end
   end)
 end
 
 M.unmount_host = function()
+  attempt = attempt + 1
   leave_mount()
   -- Stop the SSHFS job if running
   if sshfs_job_id then
